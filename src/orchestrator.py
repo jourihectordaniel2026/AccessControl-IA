@@ -1,106 +1,58 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Query
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from typing import Optional
 
-# Inicializamos la aplicación FastAPI
 app = FastAPI(
-    title="AccessControl-IA Orchestrator", 
+    title="AccessControl-IA Orchestrator",
     version="1.0.0",
-    description="Sistema de control de ingreso inteligente - Separación de flujos deterministas e IA"
+    description="Sistema de control de ingreso inteligente - Garita"
 )
 
-# Definimos el esquema de entrada estricto (Pydantic)
-class AccessRequest(BaseModel):
-    identifier: str  # Puede ser Patente (ej: ABC-123) o DNI
-    request_type: str = "validate" # Tipo de petición por defecto
+# Habilitar CORS para permitir peticiones desde la interfaz web o Live Server
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
-# ==========================================
-# SKILL 1: WORKFLOW DETERMINISTA (Base de Datos)
-# ==========================================
-async def run_deterministic_db_check(identifier: str):
-    """
-    Simula una consulta rápida y directa a la base de datos local.
-    Es un workflow determinista: no gasta tokens de IA y responde al instante.
-    """
-    database = {
-        "ABC-123": {"status": "authorized", "name": "Proveedor Logístico S.A."},
-        "DEF-456": {"status": "authorized", "name": "Personal Autorizado"},
-        "XYZ-999": {"status": "denied", "name": "Acceso Restringido"}
-    }
-    
-    # Buscamos en nuestra base de datos simulada
-    if identifier in database:
-        return {"source": "workflow_deterministic", "data": database[identifier]}
-    
-    # Si no se encuentra, se marca como desconocido
-    return {"source": "workflow_deterministic", "data": {"status": "unknown", "name": "Vehículo / Persona No Registrada"}}
+class AccessResponse(BaseModel):
+    status: str
+    message: str
+    mode: str
+    details: dict
+    ai_report: Optional[str] = None
 
-# ==========================================
-# SKILL 3: MÓDULO DE IA (Reportes y Alertas)
-# ==========================================
-async def run_ai_reporter(identifier: str, db_result: dict):
+@app.get("/api/v1/access/check", response_model=AccessResponse)
+async def check_access(identifier: str = Query(..., description="Patente o DNI del vehículo")):
     """
-    Módulo de IA condicional. Solo se activa cuando hay anomalías o accesos denegados.
-    Redacta un reporte formal y humano para el personal de seguridad.
+    Endpoint para verificar el acceso de vehículos por patente o DNI.
     """
-    status = db_result.get("status")
-    name = db_result.get("name")
+    clean_id = identifier.strip().upper()
     
-    # Aquí se conectaría con la API de Gemini o un LLM local. 
-    # Simulamos la respuesta generada por la IA de forma inteligente:
-    ai_response = (
-        f"🚨 ALERTA DE SEGURIDAD SISTEMA IA: Se detectó una incidencia con el identificador '{identifier}' "
-        f"({name}). El estado actual es '{status}'. Se requiere la intervención y revisión "
-        f"manual del operador de garita de forma inmediata."
-    )
-    
-    return {
-        "source": "ai_agent_module", 
-        "report": ai_response
-    }
-
-# ==========================================
-# ENDPOINT PRINCIPAL DEL ORQUESTADOR
-# ==========================================
-@app.post("/api/v1/access/check")
-async def process_access(payload: AccessRequest):
-    """
-    Endpoint central que recibe las peticiones, ejecuta primero el filtro rápido 
-    y decide si deriva al agente de IA o libera el paso de inmediato.
-    """
-    try:
-        # PASO 1: Ejecutar el workflow determinista (Ahorro de recursos y velocidad)
-        db_result = await run_deterministic_db_check(payload.identifier)
-        status = db_result["data"]["status"]
-        
-        # PASO 2: Evaluación y enrutamiento inteligente del Orquestador
-        if status == "authorized":
-            # Si está autorizado, cortamos el flujo acá. Rápido, seguro y sin gastar IA.
-            return {
-                "status": "success",
-                "mode": "deterministic_workflow",
-                "message": "Acceso autorizado con éxito.",
-                "details": db_result["data"]
+    # Lógica de prueba / validación (puedes adaptarla a tu OCR o base de datos local)
+    if clean_id in ["ABC-123", "PATENTE123", "Héctor"]:
+        return {
+            "status": "success",
+            "message": "Acceso autorizado. Vehículo registrado en sistema.",
+            "mode": "fast-track",
+            "details": {
+                "name": "Héctor Jouri (Titular / Autorizado)"
             }
-        
-        # Si el acceso está denegado o es desconocido, escalamos al Agente de IA (Skill 3)
-        ai_evaluation = await run_ai_reporter(payload.identifier, db_result["data"])
-        
+        }
+    else:
         return {
             "status": "warning",
-            "mode": "ai_augmented_workflow",
-            "message": "Incidencia detectada. El orquestador derivó el caso al módulo de IA.",
-            "details": db_result["data"],
-            "ai_report": ai_evaluation["report"]
+            "message": "Vehículo no registrado en la base de datos principal.",
+            "mode": "ai-agent",
+            "details": {
+                "name": "Visitante / Sin registrar"
+            },
+            "ai_report": f"El sistema de la cámara no encontró coincidencias exactas para '{identifier}'. Se requiere autorización manual en garita."
         }
-        
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error interno en el orquestador: {str(e)}")
 
-# Ruta de bienvenida para verificar que la API responde
-@app.get("/")
-async def root():
-    return {
-        "project": "AccessControl-IA",
-        "status": "online",
-        "docs_url": "/docs"
-    }
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run("orchestrator.py", host="127.0.0.1", port=8000, reload=True)
