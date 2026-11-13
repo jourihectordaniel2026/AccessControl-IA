@@ -1,0 +1,11 @@
+services:
+  access-orchestrator:
+    build: .
+    container_name: access_control_ia_container
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      - ENVIRONMENT=development
+    volumes:
+      - .:/app  # Mapea los cambios locales en vivo para desarrollo ágil
