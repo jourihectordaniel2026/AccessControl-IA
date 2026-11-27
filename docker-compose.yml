@@ -8,4 +8,5 @@ services:
     environment:
       - ENVIRONMENT=development
     volumes:
-      - .:/app  # Mapea los cambios locales en vivo para desarrollo ágil
+      - .:/app
+      - ./database.json:/app/database.json

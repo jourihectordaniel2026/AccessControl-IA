@@ -1,7 +1,11 @@
+import json
+from pathlib import Path
 from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import Optional
+
+from .ai_analyzer import generate_access_report
 
 app = FastAPI(
     title="AccessControl-IA Orchestrator",
@@ -18,6 +22,19 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Cargar base de datos de patentes al inicio
+DB_PATH = Path(__file__).parent.parent / "database.json"
+
+def load_database() -> dict:
+    """Carga la base de datos de patentes desde database.json."""
+    try:
+        with open(DB_PATH, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+
+DATABASE = load_database()
+
 class AccessResponse(BaseModel):
     status: str
     message: str
@@ -31,27 +48,34 @@ async def check_access(identifier: str = Query(..., description="Patente o DNI d
     Endpoint para verificar el acceso de vehículos por patente o DNI.
     """
     clean_id = identifier.strip().upper()
+    record = DATABASE.get(clean_id)
     
-    # Lógica de prueba / validación (puedes adaptarla a tu OCR o base de datos local)
-    if clean_id in ["ABC-123", "PATENTE123", "Héctor"]:
-        return {
-            "status": "success",
-            "message": "Acceso autorizado. Vehículo registrado en sistema.",
-            "mode": "fast-track",
-            "details": {
-                "name": "Héctor Jouri (Titular / Autorizado)"
-            }
-        }
+    if record and record.get("status") == "authorized":
+        status = "success"
+        message = "Acceso autorizado. Vehículo registrado en sistema."
+        mode = "fast-track"
+        details = {"name": record.get("name", "Titular / Autorizado")}
+    elif record and record.get("status") == "denied":
+        status = "denied"
+        message = "Acceso denegado. Vehículo con restricción en el sistema."
+        mode = "fast-track"
+        details = {"name": record.get("name", "Acceso Restringido")}
     else:
-        return {
-            "status": "warning",
-            "message": "Vehículo no registrado en la base de datos principal.",
-            "mode": "ai-agent",
-            "details": {
-                "name": "Visitante / Sin registrar"
-            },
-            "ai_report": f"El sistema de la cámara no encontró coincidencias exactas para '{identifier}'. Se requiere autorización manual en garita."
-        }
+        status = "warning"
+        message = "Vehículo no registrado en la base de datos principal."
+        mode = "ai-agent"
+        details = {"name": "Visitante / Sin registrar"}
+        record = None
+
+    ai_report = await generate_access_report(clean_id, record, status)
+
+    return {
+        "status": status,
+        "message": message,
+        "mode": mode,
+        "details": details,
+        "ai_report": ai_report
+    }
 
 if __name__ == "__main__":
     import uvicorn
