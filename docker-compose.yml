@@ -10,3 +10,4 @@ services:
     volumes:
       - .:/app
       - ./database.json:/app/database.json
+      - ./data:/app/data

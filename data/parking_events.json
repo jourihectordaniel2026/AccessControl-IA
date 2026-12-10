@@ -1,0 +1,9 @@
+[
+  {
+    "timestamp": "2026-12-10T02:08:08",
+    "tipo": "ASIGNACION_INGRESO",
+    "patente": "AUTH-001",
+    "plaza_id": "P1",
+    "detalle": "Plaza P1 asignada al ingresar AUTH-001"
+  }
+]

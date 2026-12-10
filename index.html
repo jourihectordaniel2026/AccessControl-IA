@@ -9,37 +9,209 @@
         body { background-color: #f4f6f9; }
         .card-custom { border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
         #result-box { display: none; border-radius: 10px; }
+        #calib-frame { max-width: 100%; height: auto; border-radius: 8px; border: 2px solid #ddd; cursor: crosshair; }
+        .calib-point { width: 12px; height: 12px; background: #ffc107; border: 2px solid #fff; border-radius: 50%; position: absolute; pointer-events: none; transform: translate(-50%, -50%); box-shadow: 0 0 4px rgba(0,0,0,0.3); }
+        .plaza-label { position: absolute; background: #28a745; color: white; padding: 2px 6px; border-radius: 4px; font-size: 0.75rem; font-weight: bold; pointer-events: none; }
+        #calib-canvas-container { position: relative; display: inline-block; }
+        .nav-tabs .nav-link.active { background-color: #0d6efd; color: white; }
     </style>
 </head>
 <body>
 
     <div class="container py-5">
         <div class="row justify-content-center mb-4">
-            <div class="col-md-8 text-center">
+            <div class="col-md-10 text-center">
                 <h1 class="fw-bold text-primary">🚗 Control de Acceso IA</h1>
                 <p class="text-muted">Simulador de Garita - Sistema Automatizado de Estacionamiento</p>
             </div>
         </div>
 
-        <div class="row justify-content-center">
-            <div class="col-md-6">
-                <div class="card card-custom p-4 bg-white">
-                    <h3 class="mb-3 text-secondary">Ingresar Identificador</h3>
-                    
-                    <div class="mb-3">
-                        <label for="identifierInput" class="form-label">Patente o DNI del vehículo:</label>
-                        <input type="text" class="form-control form-control-lg" id="identifierInput" placeholder="Ej: ABC-123 o XYZ-999">
+        <!-- Pestañas principales -->
+        <ul class="nav nav-tabs justify-content-center mb-4" id="mainTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="tab-garita" data-bs-toggle="tab" data-bs-target="#panel-garita" type="button" role="tab">🚪 Garita de Acceso</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="tab-calibracion" data-bs-toggle="tab" data-bs-target="#panel-calibracion" type="button" role="tab">🎯 Calibración de Plazas</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="tab-monitor" data-bs-toggle="tab" data-bs-target="#panel-monitor" type="button" role="tab">📹 Monitor en Vivo</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="tab-estado" data-bs-toggle="tab" data-bs-target="#panel-estado" type="button" role="tab">📊 Estado del Estacionamiento</button>
+            </li>
+        </ul>
+
+        <div class="tab-content" id="mainTabContent">
+            <!-- Panel 1: Garita de Acceso -->
+            <div class="tab-pane fade show active" id="panel-garita" role="tabpanel">
+                <div class="row justify-content-center">
+                    <div class="col-md-6">
+                        <div class="card card-custom p-4 bg-white">
+                            <h3 class="mb-3 text-secondary">Ingresar Identificador</h3>
+                            
+                            <div class="mb-3">
+                                <label for="identifierInput" class="form-label">Patente o DNI del vehículo:</label>
+                                <input type="text" class="form-control form-control-lg" id="identifierInput" placeholder="Ej: ABC-123 o XYZ-999">
+                            </div>
+
+                            <button class="btn btn-primary btn-lg w-100" onclick="checkAccess()">Verificar Acceso</button>
+
+                            <div id="result-box" class="mt-4 p-3 border">
+                                <h4 id="result-title" class="fw-bold"></h4>
+                                <p id="result-message" class="mb-1"></p>
+                                <hr>
+                                <p class="mb-0 text-muted small" id="result-details"></p>
+                                <div id="parking-assign" class="mt-3 alert alert-info d-none" role="alert">
+                                    <strong>🅿️ Plaza asignada:</strong> <span id="plaza-asignada-text"></span>
+                                </div>
+                                <div id="ai-alert-container" class="mt-3 alert alert-danger d-none" role="alert">
+                                    <strong>Reporte del Agente IA:</strong> <span id="ai-report-text"></span>
+                                </div>
+                            </div>
+                        </div>
                     </div>
+                </div>
+            </div>
 
-                    <button class="btn btn-primary btn-lg w-100" onclick="checkAccess()">Verificar Acceso</button>
+            <!-- Panel 2: Calibración Web -->
+            <div class="tab-pane fade" id="panel-calibracion" role="tabpanel">
+                <div class="row justify-content-center">
+                    <div class="col-md-10">
+                        <div class="card card-custom p-4 bg-white">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h3 class="mb-0 text-secondary">🎯 Calibración de Plazas (Web)</h3>
+                                <span class="badge bg-secondary" id="calib-cam-index">Cámara: 1</span>
+                            </div>
+                            <p class="text-muted mb-4">Hacé clic en las 4 esquinas de cada plaza en orden (arriba-izq, arriba-der, abajo-der, abajo-izq). Presioná "Guardar" al terminar.</p>
 
-                    <div id="result-box" class="mt-4 p-3 border">
-                        <h4 id="result-title" class="fw-bold"></h4>
-                        <p id="result-message" class="mb-1"></p>
-                        <hr>
-                        <p class="mb-0 text-muted small" id="result-details"></p>
-                        <div id="ai-alert-container" class="mt-3 alert alert-danger d-none" role="alert">
-                            <strong>Reporte del Agente IA:</strong> <span id="ai-report-text"></span>
+                            <div class="row">
+                                <div class="col-md-8">
+                                    <div id="calib-canvas-container">
+                                        <img id="calib-frame" src="" alt="Frame de calibración" class="d-none">
+                                        <div class="text-center text-muted py-5" id="calib-placeholder">
+                                            <div class="spinner-border text-primary" role="status"></div>
+                                            <p class="mt-2">Iniciando calibración...</p>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="card bg-light">
+                                        <div class="card-body">
+                                            <h6 class="card-title">Plazas definidas</h6>
+                                            <ul class="list-group list-group-flush" id="calib-plazas-list">
+                                                <li class="list-group-item text-muted text-center py-3">Ninguna plaza definida aún</li>
+                                            </ul>
+                                            <div class="mt-3">
+                                                <div class="d-grid gap-2">
+                                                    <button class="btn btn-outline-secondary btn-sm" onclick="calibrarReset()" id="btn-reset" disabled>
+                                                        🔄 Reiniciar
+                                                    </button>
+                                                    <button class="btn btn-success btn-sm" onclick="calibrarGuardar()" id="btn-guardar" disabled>
+                                                        💾 Guardar Calibración
+                                                    </button>
+                                                </div>
+                                                <div class="mt-2">
+                                                    <label class="form-label small mb-1">Índice de cámara</label>
+                                                    <input type="number" class="form-control form-control-sm" id="calib-cam-input" value="1" min="0" max="10">
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="mt-3">
+                                <div class="progress" style="height: 8px;">
+                                    <div class="progress-bar bg-warning" id="calib-progress" role="progressbar" style="width: 0%"></div>
+                                </div>
+                                <small class="text-muted" id="calib-status">Esperando inicio...</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel 3: Monitor en Vivo -->
+            <div class="tab-pane fade" id="panel-monitor" role="tabpanel">
+                <div class="row justify-content-center">
+                    <div class="col-md-10">
+                        <div class="card card-custom p-4 bg-white">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h3 class="mb-0 text-secondary">📹 Monitor en Vivo</h3>
+                                <div>
+                                    <button class="btn btn-success btn-sm me-2" onclick="iniciarMonitor()">▶️ Iniciar Monitor</button>
+                                    <button class="btn btn-danger btn-sm" onclick="detenerMonitor()">⏹️ Detener Monitor</button>
+                                </div>
+                            </div>
+                            <div class="text-center">
+                                <img id="video-feed" src="" alt="Video feed" class="img-fluid rounded border d-none" style="max-height: 600px;">
+                                <div id="video-placeholder" class="text-muted py-5">
+                                    <p>Presioná "Iniciar Monitor" para ver la transmisión en vivo</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel 4: Estado del Estacionamiento -->
+            <div class="tab-pane fade" id="panel-estado" role="tabpanel">
+                <div class="row justify-content-center">
+                    <div class="col-md-10">
+                        <div class="card card-custom p-4 bg-white">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h3 class="mb-0 text-secondary">📊 Estado del Estacionamiento</h3>
+                                <button class="btn btn-outline-primary btn-sm" onclick="cargarEstado()">🔄 Actualizar</button>
+                            </div>
+                            <div class="row mb-4" id="estado-resumen">
+                                <div class="col-md-3">
+                                    <div class="card text-center bg-success text-white">
+                                        <div class="card-body">
+                                            <h2 id="est-total" class="mb-0">0</h2>
+                                            <small>Total</small>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="card text-center bg-success text-white">
+                                        <div class="card-body">
+                                            <h2 id="est-libres" class="mb-0">0</h2>
+                                            <small>Libres</small>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="card text-center bg-warning text-dark">
+                                        <div class="card-body">
+                                            <h2 id="est-asignadas" class="mb-0">0</h2>
+                                            <small>Asignadas</small>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="card text-center bg-danger text-white">
+                                        <div class="card-body">
+                                            <h2 id="est-ocupadas" class="mb-0">0</h2>
+                                            <small>Ocupadas</small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-hover" id="estado-tabla">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Plaza</th>
+                                            <th>Estado</th>
+                                            <th>Patente Asignada</th>
+                                            <th>Patente Actual</th>
+                                            <th>Último Cambio</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -48,6 +220,14 @@
     </div>
 
     <script>
+        // ===== CONFIGURACIÓN DE API BASE =====
+        // Si se abre como file://, usar localhost:8000; si se sirve desde http://, usar rutas relativas
+        const API_BASE = window.location.protocol === 'file:' ? 'http://localhost:8000' : '';
+
+        // ===== VARIABLES GLOBALES =====
+        let calibInterval = null;
+
+        // ===== FUNCIONES GARITA =====
         async function checkAccess() {
             const identifier = document.getElementById('identifierInput').value.trim();
             const resultBox = document.getElementById('result-box');
@@ -56,6 +236,8 @@
             const resultDetails = document.getElementById('result-details');
             const aiContainer = document.getElementById('ai-alert-container');
             const aiReportText = document.getElementById('ai-report-text');
+            const parkingAssign = document.getElementById('parking-assign');
+            const plazaAsignadaText = document.getElementById('plaza-asignada-text');
 
             if (!identifier) {
                 alert("Por favor, ingresá una patente o DNI válido.");
@@ -63,12 +245,9 @@
             }
 
             try {
-                // Petición GET limpia hacia FastAPI
-                const response = await fetch(`http://127.0.0.1:8000/api/v1/access/check?identifier=${encodeURIComponent(identifier)}`, {
+                const response = await fetch(`${API_BASE}/api/v1/access/check?identifier=${encodeURIComponent(identifier)}`, {
                     method: 'GET',
-                    headers: {
-                        'Accept': 'application/json'
-                    }
+                    headers: { 'Accept': 'application/json' }
                 });
 
                 if (!response.ok) {
@@ -79,12 +258,18 @@
 
                 resultBox.style.display = "block";
                 aiContainer.classList.add('d-none');
+                parkingAssign.classList.add('d-none');
 
                 if (data.status === "success") {
                     resultBox.className = "mt-4 p-3 border bg-success text-white card-custom";
                     resultTitle.innerText = "✅ ACCESO AUTORIZADO";
                     resultMessage.innerText = data.message;
                     resultDetails.innerText = `Titular / Vehículo: ${data.details.name} (Modo: ${data.mode})`;
+                    
+                    if (data.plaza_asignada) {
+                        parkingAssign.classList.remove('d-none');
+                        plazaAsignadaText.innerText = `${data.plaza_asignada} — ${data.mensaje_parking}`;
+                    }
                 } else {
                     resultBox.className = "mt-4 p-3 border bg-warning text-dark card-custom";
                     resultTitle.innerText = "⚠️ ACCESO DENEGADO / INCIDENCIA";
@@ -102,10 +287,205 @@
                 resultBox.style.display = "block";
                 resultBox.className = "mt-4 p-3 border bg-danger text-white card-custom";
                 resultTitle.innerText = "❌ ERROR DE CONEXIÓN";
-                resultMessage.innerText = "No se pudo conectar con el servidor de FastAPI en Docker.";
+                resultMessage.innerText = "No se pudo conectar con el servidor de FastAPI.";
                 resultDetails.innerText = "Verificá que el contenedor esté corriendo en el puerto 8000.";
             }
         }
+
+        // ===== FUNCIONES CALIBRACIÓN WEB =====
+        async function calibrarIniciar() {
+            const camIndex = parseInt(document.getElementById('calib-cam-input').value) || 1;
+            document.getElementById('calib-cam-index').innerText = `Cámara: ${camIndex}`;
+            document.getElementById('calib-placeholder').style.display = 'none';
+            document.getElementById('calib-frame').classList.remove('d-none');
+            document.getElementById('btn-reset').disabled = false;
+            document.getElementById('btn-guardar').disabled = false;
+            document.getElementById('calib-status').innerText = 'Calibración iniciada - Hacé clic en 4 esquinas por plaza';
+
+            try {
+                const response = await fetch(`${API_BASE}/api/parking/calibrar/iniciar?cam_index=${camIndex}`, { method: 'POST' });
+                if (!response.ok) throw new Error('Error iniciando calibración');
+                const blob = await response.blob();
+                document.getElementById('calib-frame').src = URL.createObjectURL(blob);
+                
+                // Iniciar polling de frames
+                calibInterval = setInterval(calibrarActualizarFrame, 500);
+            } catch (error) {
+                console.error('Error:', error);
+                document.getElementById('calib-status').innerText = 'Error: ' + error.message;
+            }
+        }
+
+        async function calibrarActualizarFrame() {
+            try {
+                // Cache-buster para forzar actualización de imagen
+                const response = await fetch(`${API_BASE}/api/parking/calibrar/frame?t=${Date.now()}`);
+                if (!response.ok) return;
+                const blob = await response.blob();
+                document.getElementById('calib-frame').src = URL.createObjectURL(blob);
+            } catch (error) {
+                // Silencioso
+            }
+        }
+
+        function calibrarClick(event) {
+            const img = document.getElementById('calib-frame');
+            if (!img.src || img.classList.contains('d-none')) return;
+
+            const rect = img.getBoundingClientRect();
+            const scaleX = img.naturalWidth / rect.width;
+            const scaleY = img.naturalHeight / rect.height;
+            const x = Math.round((event.clientX - rect.left) * scaleX);
+            const y = Math.round((event.clientY - rect.top) * scaleY);
+
+            calibrarAgregarPunto(x, y);
+        }
+
+        async function calibrarAgregarPunto(x, y) {
+            try {
+                const response = await fetch(`${API_BASE}/api/parking/calibrar/punto`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ x, y })
+                });
+                if (!response.ok) throw new Error('Error agregando punto');
+                const data = await response.json();
+                
+                if (data.status === 'plaza_completa') {
+                    document.getElementById('calib-status').innerText = `Plaza ${data.plaza} completada (${data.total_plazas} total) - Continuá con la siguiente`;
+                    actualizarListaPlazas();
+                } else {
+                    document.getElementById('calib-status').innerText = `Punto agregado - Faltan ${data.puntos_faltantes} para completar la plaza`;
+                }
+                actualizarProgreso();
+            } catch (error) {
+                console.error('Error:', error);
+                document.getElementById('calib-status').innerText = 'Error: ' + error.message;
+            }
+        }
+
+        function actualizarListaPlazas() {
+            // Se actualiza via polling del frame, pero podríamos consultar un endpoint si existiera
+            // Por ahora mostramos un mensaje genérico
+            const list = document.getElementById('calib-plazas-list');
+            list.innerHTML = '<li class="list-group-item">Plazas definidas (ver imagen)</li>';
+        }
+
+        function actualizarProgreso() {
+            // No hay forma fácil de saber progreso sin endpoint extra, dejamos visual
+        }
+
+        async function calibrarGuardar() {
+            try {
+                document.getElementById('calib-status').innerText = 'Guardando calibración...';
+                const response = await fetch(`${API_BASE}/api/parking/calibrar/guardar`, { method: 'POST' });
+                if (!response.ok) throw new Error('Error guardando');
+                const data = await response.json();
+                document.getElementById('calib-status').innerText = '✅ ' + data.mensaje;
+                document.getElementById('btn-guardar').disabled = true;
+                if (calibInterval) clearInterval(calibInterval);
+                calibInterval = null;
+            } catch (error) {
+                console.error('Error:', error);
+                document.getElementById('calib-status').innerText = 'Error: ' + error.message;
+            }
+        }
+
+        async function calibrarReset() {
+            try {
+                const response = await fetch(`${API_BASE}/api/parking/calibrar/reset`, { method: 'POST' });
+                if (!response.ok) throw new Error('Error reiniciando');
+                document.getElementById('calib-status').innerText = 'Calibración reiniciada - Presioná "Iniciar Calibración"';
+                document.getElementById('btn-reset').disabled = true;
+                document.getElementById('btn-guardar').disabled = true;
+                document.getElementById('calib-frame').classList.add('d-none');
+                document.getElementById('calib-placeholder').style.display = 'block';
+                document.getElementById('calib-plazas-list').innerHTML = '<li class="list-group-item text-muted text-center py-3">Ninguna plaza definida aún</li>';
+                if (calibInterval) clearInterval(calibInterval);
+                calibInterval = null;
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        }
+
+        // Iniciar calibración al mostrar la pestaña
+        document.getElementById('tab-calibracion').addEventListener('shown.bs.tab', () => {
+            calibrarIniciar();
+        });
+
+        // Fallback: click directo en la pestaña por si Bootstrap no dispara el evento
+        document.getElementById('tab-calibracion').addEventListener('click', () => {
+            // Pequeño delay para asegurar que la pestaña se muestre
+            setTimeout(calibrarIniciar, 100);
+        });
+
+        document.getElementById('calib-frame').addEventListener('click', calibrarClick);
+
+        // ===== FUNCIONES MONITOR =====
+        async function iniciarMonitor() {
+            try {
+                const response = await fetch(`${API_BASE}/api/parking/monitor/iniciar`, { method: 'POST' });
+                if (!response.ok) throw new Error('Error iniciando monitor');
+                document.getElementById('video-feed').src = `${API_BASE}/api/parking/video_feed`;
+                document.getElementById('video-feed').classList.remove('d-none');
+                document.getElementById('video-placeholder').style.display = 'none';
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error iniciando monitor: ' + error.message);
+            }
+        }
+
+        async function detenerMonitor() {
+            try {
+                const response = await fetch(`${API_BASE}/api/parking/monitor/detener`, { method: 'POST' });
+                if (!response.ok) throw new Error('Error deteniendo monitor');
+                document.getElementById('video-feed').classList.add('d-none');
+                document.getElementById('video-feed').src = '';
+                document.getElementById('video-placeholder').style.display = 'block';
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error deteniendo monitor: ' + error.message);
+            }
+        }
+
+        // ===== FUNCIONES ESTADO =====
+        async function cargarEstado() {
+            try {
+                const response = await fetch(`${API_BASE}/api/parking/estado`);
+                if (!response.ok) throw new Error('Error cargando estado');
+                const data = await response.json();
+                
+                document.getElementById('est-total').innerText = data.resumen.total;
+                document.getElementById('est-libres').innerText = data.resumen.libres;
+                document.getElementById('est-asignadas').innerText = data.resumen.asignadas;
+                document.getElementById('est-ocupadas').innerText = data.resumen.ocupadas;
+
+                const tbody = document.querySelector('#estado-tabla tbody');
+                tbody.innerHTML = '';
+                data.plazas.forEach(p => {
+                    const badgeClass = p.estado === 'LIBRE' ? 'bg-success' : p.estado === 'ASIGNADO' ? 'bg-warning text-dark' : 'bg-danger';
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td><strong>${p.id}</strong></td>
+                        <td><span class="badge ${badgeClass}">${p.estado}</span></td>
+                        <td>${p.patente_asignada || '-'}</td>
+                        <td>${p.patente_actual || '-'}</td>
+                        <td>${p.timestamp_cambio || '-'}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        }
+
+        // Cargar estado al mostrar la pestaña
+        document.getElementById('tab-estado').addEventListener('shown.bs.tab', cargarEstado);
+
+        // Cargar estado inicial
+        document.addEventListener('DOMContentLoaded', () => {
+            cargarEstado();
+        });
     </script>
 </body>
 </html>
