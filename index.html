@@ -14,6 +14,30 @@
         .plaza-label { position: absolute; background: #28a745; color: white; padding: 2px 6px; border-radius: 4px; font-size: 0.75rem; font-weight: bold; pointer-events: none; }
         #calib-canvas-container { position: relative; display: inline-block; }
         .nav-tabs .nav-link.active { background-color: #0d6efd; color: white; }
+        /* Grid overlay para vista previa */
+        #preview-overlay {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            pointer-events: none;
+            background-image: 
+                linear-gradient(rgba(0,255,0,0.15) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0,255,0,0.15) 1px, transparent 1px);
+            background-size: 80px 80px;
+        }
+        #preview-overlay.center-lines::before,
+        #preview-overlay.center-lines::after {
+            content: '';
+            position: absolute;
+            background: rgba(255,0,0,0.5);
+        }
+        #preview-overlay.center-lines::before {
+            top: 50%; left: 0; right: 0; height: 1px;
+            transform: translateY(-50%);
+        }
+        #preview-overlay.center-lines::after {
+            left: 50%; top: 0; bottom: 0; width: 1px;
+            transform: translateX(-50%);
+        }
     </style>
 </head>
 <body>
@@ -74,58 +98,109 @@
                 </div>
             </div>
 
-            <!-- Panel 2: Calibración Web -->
+            <!-- Panel 2: Calibración Web - 2 Pasos -->
             <div class="tab-pane fade" id="panel-calibracion" role="tabpanel">
                 <div class="row justify-content-center">
                     <div class="col-md-10">
                         <div class="card card-custom p-4 bg-white">
                             <div class="d-flex justify-content-between align-items-center mb-3">
-                                <h3 class="mb-0 text-secondary">🎯 Calibración de Plazas (Web)</h3>
+                                <h3 class="mb-0 text-secondary">🎯 Calibración de Plazas</h3>
                                 <span class="badge bg-secondary" id="calib-cam-index">Cámara: 1</span>
                             </div>
-                            <p class="text-muted mb-4">Hacé clic en las 4 esquinas de cada plaza en orden (arriba-izq, arriba-der, abajo-der, abajo-izq). Presioná "Guardar" al terminar.</p>
 
-                            <div class="row">
-                                <div class="col-md-8">
-                                    <div id="calib-canvas-container">
-                                        <img id="calib-frame" src="" alt="Frame de calibración" class="d-none">
-                                        <div class="text-center text-muted py-5" id="calib-placeholder">
-                                            <div class="spinner-border text-primary" role="status"></div>
-                                            <p class="mt-2">Iniciando calibración...</p>
-                                        </div>
-                                    </div>
+                            <!-- Parámetros de cámara -->
+                            <div class="row mb-4" id="calib-parametros">
+                                <div class="col-md-4">
+                                    <label class="form-label small mb-1">Índice de cámara</label>
+                                    <select class="form-select form-select-sm" id="calib-cam-select">
+                                        <option value="0">0 - Cámara integrada</option>
+                                        <option value="1" selected>1 - USB Brio 100</option>
+                                        <option value="2">2 - Otra USB</option>
+                                    </select>
                                 </div>
                                 <div class="col-md-4">
-                                    <div class="card bg-light">
-                                        <div class="card-body">
-                                            <h6 class="card-title">Plazas definidas</h6>
-                                            <ul class="list-group list-group-flush" id="calib-plazas-list">
-                                                <li class="list-group-item text-muted text-center py-3">Ninguna plaza definida aún</li>
-                                            </ul>
-                                            <div class="mt-3">
-                                                <div class="d-grid gap-2">
-                                                    <button class="btn btn-outline-secondary btn-sm" onclick="calibrarReset()" id="btn-reset" disabled>
-                                                        🔄 Reiniciar
-                                                    </button>
-                                                    <button class="btn btn-success btn-sm" onclick="calibrarGuardar()" id="btn-guardar" disabled>
-                                                        💾 Guardar Calibración
-                                                    </button>
-                                                </div>
-                                                <div class="mt-2">
-                                                    <label class="form-label small mb-1">Índice de cámara</label>
-                                                    <input type="number" class="form-control form-control-sm" id="calib-cam-input" value="1" min="0" max="10">
+                                    <label class="form-label small mb-1">Resolución</label>
+                                    <select class="form-select form-select-sm" id="calib-res-select">
+                                        <option value="1280x720" selected>1280 × 720 (HD)</option>
+                                        <option value="640x480">640 × 480 (VGA)</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4 d-flex align-items-end">
+                                    <button class="btn btn-outline-primary btn-sm w-100" onclick="iniciarVistaPrevia()" id="btn-vista-previa">
+                                        👁️ Vista Previa Cámara
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- PASO 1: Vista Previa / Encuadre -->
+                            <div id="paso1-encuadre" class="mb-4">
+                                <div class="alert alert-info d-flex align-items-center">
+                                    <span class="badge bg-info text-dark me-2 fs-6">PASO 1</span>
+                                    <div>
+                                        <strong>Encuadre en vivo</strong>: Acomodá la cámara y el plano impreso hasta que todas las plazas entren bien encuadradas y derechas.
+                                    </div>
+                                </div>
+                                <div class="text-center" id="preview-container" style="position: relative; display: inline-block;">
+                                    <img id="preview-frame" src="" alt="Vista previa cámara" class="img-fluid rounded border" style="width: 100%; max-width: 800px; height: auto; min-height: 240px; object-fit: contain; background: #f8f9fa;">
+                                    <div id="preview-overlay" class="center-lines d-none"></div>
+                                    <div class="text-center text-muted py-5" id="preview-placeholder">
+                                        <div class="spinner-border text-primary" role="status"></div>
+                                        <p class="mt-2">Presioná "Vista Previa Cámara" para iniciar</p>
+                                    </div>
+                                </div>
+                                <div id="calib-error-msg" class="text-center text-danger small mt-2 d-none" style="min-height: 1.2em;"></div>
+                                <div class="text-center mt-3">
+                                    <button class="btn btn-warning btn-lg" onclick="capturarPlanoBase()" id="btn-capturar" disabled>
+                                        📸 Capturar Plano Base
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- PASO 2: Marcado de Plazas -->
+                            <div id="paso2-marcado" class="d-none">
+                                <div class="alert alert-success d-flex align-items-center">
+                                    <span class="badge bg-success me-2 fs-6">PASO 2</span>
+                                    <div>
+                                        <strong>Marcado de plazas</strong>: Hacé clic en las 4 esquinas de cada plaza en orden (arriba-izq, arriba-der, abajo-der, abajo-izq). 
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-8">
+                                        <div id="calib-canvas-container" style="position: relative; display: inline-block;">
+                                            <img id="calib-frame" src="" alt="Frame de calibración" class="d-none" style="max-width: 100%; height: auto; cursor: crosshair;">
+                                            <div class="text-center text-muted py-5" id="calib-placeholder">
+                                                <div class="spinner-border text-primary" role="status"></div>
+                                                <p class="mt-2">Cargando plano base...</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <div class="card bg-light">
+                                            <div class="card-body">
+                                                <h6 class="card-title">Plazas definidas</h6>
+                                                <ul class="list-group list-group-flush" id="calib-plazas-list">
+                                                    <li class="list-group-item text-muted text-center py-3">Ninguna plaza definida aún</li>
+                                                </ul>
+                                                <div class="mt-3">
+                                                    <div class="d-grid gap-2">
+                                                        <button class="btn btn-outline-danger btn-sm" onclick="reiniciarCalibracionCompleta()" id="btn-reiniciar-total">
+                                                            🗑️ Reiniciar Calibración
+                                                        </button>
+                                                        <button class="btn btn-success btn-sm" onclick="calibrarGuardar()" id="btn-guardar" disabled>
+                                                            💾 Guardar Calibración
+                                                        </button>
+                                                    </div>
                                                 </div>
                                             </div>
                                         </div>
                                     </div>
                                 </div>
-                            </div>
-
-                            <div class="mt-3">
-                                <div class="progress" style="height: 8px;">
-                                    <div class="progress-bar bg-warning" id="calib-progress" role="progressbar" style="width: 0%"></div>
+                                <div class="mt-3">
+                                    <div class="progress" style="height: 8px;">
+                                        <div class="progress-bar bg-warning" id="calib-progress" role="progressbar" style="width: 0%"></div>
+                                    </div>
+                                    <small class="text-muted" id="calib-status">Esperando captura de plano base...</small>
                                 </div>
-                                <small class="text-muted" id="calib-status">Esperando inicio...</small>
                             </div>
                         </div>
                     </div>
@@ -219,6 +294,7 @@
         </div>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         // ===== CONFIGURACIÓN DE API BASE =====
         // Si se abre como file://, usar localhost:8000; si se sirve desde http://, usar rutas relativas
@@ -226,6 +302,9 @@
 
         // ===== VARIABLES GLOBALES =====
         let calibInterval = null;
+        let previewInterval = null;
+        let calibrationStep = 1; // 1 = encuadre, 2 = marcado
+        let previewStreamUrl = null;
 
         // ===== FUNCIONES GARITA =====
         async function checkAccess() {
@@ -292,24 +371,75 @@
             }
         }
 
-        // ===== FUNCIONES CALIBRACIÓN WEB =====
-        async function calibrarIniciar() {
-            const camIndex = parseInt(document.getElementById('calib-cam-input').value) || 1;
-            document.getElementById('calib-cam-index').innerText = `Cámara: ${camIndex}`;
-            document.getElementById('calib-placeholder').style.display = 'none';
-            document.getElementById('calib-frame').classList.remove('d-none');
-            document.getElementById('btn-reset').disabled = false;
-            document.getElementById('btn-guardar').disabled = false;
-            document.getElementById('calib-status').innerText = 'Calibración iniciada - Hacé clic en 4 esquinas por plaza';
+        // ===== FUNCIONES CALIBRACIÓN WEB - 2 PASOS =====
+        
+        // PASO 1: Vista Previa / Encuadre
+        async function iniciarVistaPrevia() {
+            const camIndex = parseInt(document.getElementById('calib-cam-select').value) || 1;
+            const [width, height] = document.getElementById('calib-res-select').value.split('x').map(Number);
+            
+            document.getElementById('calib-cam-index').innerText = `Cámara: ${camIndex} (${width}x${height})`;
+            document.getElementById('preview-placeholder').style.display = 'none';
+            document.getElementById('preview-overlay').classList.remove('d-none');
+            document.getElementById('btn-vista-previa').disabled = true;
+            document.getElementById('btn-capturar').disabled = false;
+            document.getElementById('calib-status').innerText = 'Vista previa activa - Acomodá cámara y plano';
+            document.getElementById('calib-error-msg').classList.add('d-none');
+            document.getElementById('calib-error-msg').innerText = '';
 
             try {
+                // Usar el nuevo endpoint de stream MJPEG para calibración
+                previewStreamUrl = `${API_BASE}/api/parking/calibrar/stream?cam_index=${camIndex}&width=${width}&height=${height}&t=${Date.now()}`;
+                const previewImg = document.getElementById('preview-frame');
+                previewImg.src = previewStreamUrl;
+                previewImg.onerror = function() {
+                    const errUrl = this.src;
+                    document.getElementById('calib-error-msg').innerText = `Error cargando stream: ${errUrl} — El navegador no pudo mostrar la imagen MJPEG. Verificá que la cámara esté disponible y el servidor responda.`;
+                    document.getElementById('calib-error-msg').classList.remove('d-none');
+                    this.classList.add('d-none');
+                    document.getElementById('preview-placeholder').style.display = 'block';
+                    document.getElementById('preview-placeholder').innerHTML = '<div class="text-danger"><i class="bi bi-exclamation-triangle"></i> Error de carga — ver mensaje abajo</div>';
+                };
+                
+            } catch (error) {
+                console.error('Error:', error);
+                document.getElementById('calib-status').innerText = 'Error: ' + error.message;
+                document.getElementById('calib-error-msg').innerText = 'Error JS: ' + error.message;
+                document.getElementById('calib-error-msg').classList.remove('d-none');
+            }
+        }
+
+        // PASO 2: Capturar Plano Base y pasar a marcado
+        async function capturarPlanoBase() {
+            const camIndex = parseInt(document.getElementById('calib-cam-select').value) || 1;
+            
+            try {
+                document.getElementById('calib-status').innerText = 'Capturando plano base...';
+                
+                // Detener stream de vista previa
+                document.getElementById('preview-frame').src = '';
+                document.getElementById('preview-frame').classList.add('d-none');
+                document.getElementById('preview-overlay').classList.add('d-none');
+                previewStreamUrl = null;
+                
+                // Llamar a calibrar/iniciar para obtener frame base congelado
                 const response = await fetch(`${API_BASE}/api/parking/calibrar/iniciar?cam_index=${camIndex}`, { method: 'POST' });
                 if (!response.ok) throw new Error('Error iniciando calibración');
                 const blob = await response.blob();
-                document.getElementById('calib-frame').src = URL.createObjectURL(blob);
                 
-                // Iniciar polling de frames
+                // Cambiar a paso 2
+                document.getElementById('paso1-encuadre').classList.add('d-none');
+                document.getElementById('paso2-marcado').classList.remove('d-none');
+                document.getElementById('calib-placeholder').style.display = 'none';
+                document.getElementById('calib-frame').classList.remove('d-none');
+                document.getElementById('calib-frame').src = URL.createObjectURL(blob);
+                document.getElementById('btn-guardar').disabled = false;
+                document.getElementById('calib-status').innerText = 'Plano base capturado - Hacé clic en 4 esquinas por plaza';
+                calibrationStep = 2;
+                
+                // Iniciar polling de frames con overlay de puntos
                 calibInterval = setInterval(calibrarActualizarFrame, 500);
+                
             } catch (error) {
                 console.error('Error:', error);
                 document.getElementById('calib-status').innerText = 'Error: ' + error.message;
@@ -329,6 +459,7 @@
         }
 
         function calibrarClick(event) {
+            if (calibrationStep !== 2) return;
             const img = document.getElementById('calib-frame');
             if (!img.src || img.classList.contains('d-none')) return;
 
@@ -353,26 +484,23 @@
                 
                 if (data.status === 'plaza_completa') {
                     document.getElementById('calib-status').innerText = `Plaza ${data.plaza} completada (${data.total_plazas} total) - Continuá con la siguiente`;
-                    actualizarListaPlazas();
+                    actualizarListaPlazas(data.total_plazas);
                 } else {
                     document.getElementById('calib-status').innerText = `Punto agregado - Faltan ${data.puntos_faltantes} para completar la plaza`;
                 }
-                actualizarProgreso();
             } catch (error) {
                 console.error('Error:', error);
                 document.getElementById('calib-status').innerText = 'Error: ' + error.message;
             }
         }
 
-        function actualizarListaPlazas() {
-            // Se actualiza via polling del frame, pero podríamos consultar un endpoint si existiera
-            // Por ahora mostramos un mensaje genérico
+        function actualizarListaPlazas(total) {
             const list = document.getElementById('calib-plazas-list');
-            list.innerHTML = '<li class="list-group-item">Plazas definidas (ver imagen)</li>';
-        }
-
-        function actualizarProgreso() {
-            // No hay forma fácil de saber progreso sin endpoint extra, dejamos visual
+            if (total > 0) {
+                list.innerHTML = `<li class="list-group-item">${total} plaza(s) definida(s) - Ver imagen</li>`;
+            } else {
+                list.innerHTML = '<li class="list-group-item text-muted text-center py-3">Ninguna plaza definida aún</li>';
+            }
         }
 
         async function calibrarGuardar() {
@@ -391,32 +519,54 @@
             }
         }
 
-        async function calibrarReset() {
+        async function reiniciarCalibracionCompleta() {
             try {
+                // Detener cualquier intervalo activo
+                if (calibInterval) clearInterval(calibInterval);
+                if (previewInterval) clearInterval(previewInterval);
+                calibInterval = null;
+                previewInterval = null;
+                
+                // Detener stream de vista previa si está activo
+                document.getElementById('preview-frame').src = '';
+                previewStreamUrl = null;
+                
+                // Llamar a reset completo (esto también detiene la cámara en el backend)
                 const response = await fetch(`${API_BASE}/api/parking/calibrar/reset`, { method: 'POST' });
                 if (!response.ok) throw new Error('Error reiniciando');
-                document.getElementById('calib-status').innerText = 'Calibración reiniciada - Presioná "Iniciar Calibración"';
-                document.getElementById('btn-reset').disabled = true;
-                document.getElementById('btn-guardar').disabled = true;
+                
+                // Resetear UI a paso 1
+                calibrationStep = 1;
+                document.getElementById('paso2-marcado').classList.add('d-none');
+                document.getElementById('paso1-encuadre').classList.remove('d-none');
+                document.getElementById('preview-frame').classList.remove('d-none');
+                document.getElementById('preview-overlay').classList.add('d-none');
+                document.getElementById('preview-placeholder').style.display = 'block';
                 document.getElementById('calib-frame').classList.add('d-none');
                 document.getElementById('calib-placeholder').style.display = 'block';
+                document.getElementById('btn-vista-previa').disabled = false;
+                document.getElementById('btn-capturar').disabled = true;
+                document.getElementById('btn-guardar').disabled = true;
                 document.getElementById('calib-plazas-list').innerHTML = '<li class="list-group-item text-muted text-center py-3">Ninguna plaza definida aún</li>';
-                if (calibInterval) clearInterval(calibInterval);
-                calibInterval = null;
+                document.getElementById('calib-status').innerText = 'Calibración reiniciada - Configurá cámara y presioná "Vista Previa Cámara"';
+                document.getElementById('calib-error-msg').classList.add('d-none');
+                document.getElementById('calib-error-msg').innerText = '';
+                document.getElementById('preview-placeholder').innerHTML = '<div class="spinner-border text-primary" role="status"></div><p class="mt-2">Presioná "Vista Previa Cámara" para iniciar</p>';
+                
             } catch (error) {
                 console.error('Error:', error);
+                document.getElementById('calib-status').innerText = 'Error: ' + error.message;
             }
         }
 
         // Iniciar calibración al mostrar la pestaña
         document.getElementById('tab-calibracion').addEventListener('shown.bs.tab', () => {
-            calibrarIniciar();
+            // No auto-iniciar, dejar que el usuario presione "Vista Previa Cámara"
         });
 
-        // Fallback: click directo en la pestaña por si Bootstrap no dispara el evento
+        // Fallback: click directo en la pestaña
         document.getElementById('tab-calibracion').addEventListener('click', () => {
-            // Pequeño delay para asegurar que la pestaña se muestre
-            setTimeout(calibrarIniciar, 100);
+            // No auto-iniciar
         });
 
         document.getElementById('calib-frame').addEventListener('click', calibrarClick);
