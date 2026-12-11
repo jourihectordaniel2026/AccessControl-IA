@@ -3,6 +3,7 @@ import json
 import os
 import threading
 import time
+from typing import Optional
 import numpy as np
 from app.services.parking_manager import parking_manager, CONFIG_PATH
 
@@ -78,17 +79,52 @@ def _abrir_camara_con_fallback(cam_index: int = 1):
                         backend_name = {cv2.CAP_DSHOW: "DSHOW", cv2.CAP_MSMF: "MSMF", cv2.CAP_ANY: "ANY"}.get(backend, str(backend))
                         print(f"[Camera] Abierta exitosamente: índice={idx}, backend={backend_name}")
                         return cap, backend, idx
+                if cap is not None:
+                    cap.release()
             except Exception as e:
                 print(f"[Camera] Error abriendo índice={idx}, backend={backend}: {e}")
+                if cap is not None:
+                    try:
+                        cap.release()
+                    except Exception:
+                        pass
+
+    print(f"[Camera] No se pudo abrir ninguna cámara (probados índices: {indices_a_probar}, backends: {backends})")
+    return None, None, None
+
+
+def listar_camaras_disponibles(max_indices: int = 5) -> list:
+    """Escanea índices de cámara disponibles en el servidor usando OpenCV."""
+    backends = [cv2.CAP_DSHOW, cv2.CAP_MSMF, cv2.CAP_ANY] if os.name == "nt" else [cv2.CAP_ANY]
+    backend_names = {cv2.CAP_DSHOW: "DSHOW", cv2.CAP_MSMF: "MSMF", cv2.CAP_ANY: "ANY"}
+    camaras = []
+
+    for idx in range(max_indices):
+        for backend in backends:
+            cap = None
+            try:
+                cap = cv2.VideoCapture(idx, backend)
+                if cap is not None and cap.isOpened():
+                    ret, frame = cap.read()
+                    if ret and frame is not None and frame.shape[0] > 0 and frame.shape[1] > 0:
+                        h, w = frame.shape[:2]
+                        camaras.append({
+                            "index": idx,
+                            "backend": backend_names.get(backend, str(backend)),
+                            "width": int(w),
+                            "height": int(h),
+                            "label": f"Servidor Cam {idx} ({w}x{h} - {backend_names.get(backend, str(backend))})"
+                        })
+                        break
+            except Exception:
+                pass
             finally:
                 if cap is not None:
                     try:
                         cap.release()
                     except Exception:
                         pass
-    
-    print(f"[Camera] No se pudo abrir ninguna cámara (probados índices: {indices_a_probar}, backends: {backends})")
-    return None, None, None
+    return camaras
 
 
 class ParkingVisionWorker:
@@ -98,6 +134,83 @@ class ParkingVisionWorker:
         self.running = False
         self.thread = None
         self.ultimo_frame_anotado = None
+        self._lock = threading.Lock()
+        self._base_shape = None
+        self._gray_base = None
+        self._poligonos = {}
+
+    def recargar_calibracion(self) -> bool:
+        """Carga o recarga plano_vacio.jpg y plazas_config.json en memoria."""
+        if not os.path.exists(CONFIG_PATH) or not os.path.exists(BASE_IMAGE_PATH):
+            with self._lock:
+                self._base_shape = None
+                self._gray_base = None
+                self._poligonos = {}
+            return False
+
+        with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+            config = json.load(f)
+
+        img_base = cv2.imread(BASE_IMAGE_PATH)
+        if img_base is None:
+            return False
+
+        gray_base = cv2.GaussianBlur(cv2.cvtColor(img_base, cv2.COLOR_BGR2GRAY), (21, 21), 0)
+        poligonos = {pid: np.array(pts, np.int32) for pid, pts in config.get("plazas", {}).items()}
+        with self._lock:
+            self._base_shape = img_base.shape[:2]
+            self._gray_base = gray_base
+            self._poligonos = poligonos
+        return bool(poligonos)
+
+    def procesar_frame(self, frame: np.ndarray) -> Optional[np.ndarray]:
+        """Procesa un frame BGR contra la calibración actual, actualiza parking_manager y devuelve frame anotado."""
+        if frame is None:
+            return None
+
+        with self._lock:
+            gray_base = self._gray_base
+            base_shape = self._base_shape
+            poligonos = dict(self._poligonos)
+
+        if gray_base is None or not poligonos:
+            if not self.recargar_calibracion():
+                return None
+            with self._lock:
+                gray_base = self._gray_base
+                base_shape = self._base_shape
+                poligonos = dict(self._poligonos)
+
+        # Ajustar tamaño si el frame entrante difiere de la resolución base calibrada
+        if base_shape is not None and frame.shape[:2] != base_shape:
+            frame = cv2.resize(frame, (base_shape[1], base_shape[0]))
+
+        gray_actual = cv2.GaussianBlur(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), (21, 21), 0)
+        diff = cv2.absdiff(gray_base, gray_actual)
+        _, thresh = cv2.threshold(diff, 35, 255, cv2.THRESH_BINARY)
+
+        detecciones = {}
+        for pid, poly in poligonos.items():
+            mask = np.zeros(thresh.shape, dtype=np.uint8)
+            cv2.fillPoly(mask, [poly], 255)
+            area = max(cv2.countNonZero(mask), 1)
+            cambios = cv2.countNonZero(cv2.bitwise_and(thresh, thresh, mask=mask))
+            detecciones[pid] = (cambios / area) > self.umbral_ocupacion
+
+        parking_manager.actualizar_desde_camara(detecciones)
+
+        vista = frame.copy()
+        for pid, poly in poligonos.items():
+            info = parking_manager.plazas.get(pid, {})
+            estado = info.get("estado", "LIBRE")
+            patente = info.get("patente_asignada")
+            color = (0, 255, 0) if estado == "LIBRE" else (0, 255, 255) if estado == "ASIGNADO" else (0, 0, 255)
+            cv2.polylines(vista, [poly], True, color, 2)
+            texto = f"{pid}: {estado}" + (f" [{patente}]" if patente else "")
+            cv2.putText(vista, texto, tuple(poly[0]), cv2.FONT_HERSHEY_SIMPLEX, 0.55, color, 2)
+
+        self.ultimo_frame_anotado = vista
+        return vista
 
     def iniciar(self):
         if self.running:
@@ -108,31 +221,22 @@ class ParkingVisionWorker:
 
     def detener(self):
         self.running = False
+        if self.thread is not None and self.thread.is_alive():
+            self.thread.join(timeout=1.5)
+        self.thread = None
 
     def _loop(self):
-        if not os.path.exists(CONFIG_PATH) or not os.path.exists(BASE_IMAGE_PATH):
+        if not self.recargar_calibracion():
             print("[ParkingVision] Falta calibración (plazas_config.json o plano_vacio.jpg).")
             self.running = False
             return
-
-        with open(CONFIG_PATH, "r", encoding="utf-8") as f:
-            config = json.load(f)
-
-        img_base = cv2.imread(BASE_IMAGE_PATH)
-        if img_base is None:
-            print(f"[ParkingVision] No se pudo leer {BASE_IMAGE_PATH}")
-            self.running = False
-            return
-
-        gray_base = cv2.GaussianBlur(cv2.cvtColor(img_base, cv2.COLOR_BGR2GRAY), (21, 21), 0)
-        poligonos = {pid: np.array(pts, np.int32) for pid, pts in config["plazas"].items()}
 
         cap, backend_usado, idx_real = _abrir_camara_con_fallback(self.cam_index)
         if cap is None:
             print(f"[ParkingVision] No se pudo abrir ninguna cámara (índice solicitado: {self.cam_index})")
             self.running = False
             return
-        
+
         print(f"[ParkingVision] Cámara activa: índice={idx_real}, backend={backend_usado}")
         self.cam_index = idx_real  # Actualizar al índice real que funcionó
 
@@ -144,31 +248,7 @@ class ParkingVisionWorker:
                 time.sleep(0.2)
                 continue
 
-            gray_actual = cv2.GaussianBlur(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), (21, 21), 0)
-            diff = cv2.absdiff(gray_base, gray_actual)
-            _, thresh = cv2.threshold(diff, 35, 255, cv2.THRESH_BINARY)
-
-            detecciones = {}
-            for pid, poly in poligonos.items():
-                mask = np.zeros(thresh.shape, dtype=np.uint8)
-                cv2.fillPoly(mask, [poly], 255)
-                area = max(cv2.countNonZero(mask), 1)
-                cambios = cv2.countNonZero(cv2.bitwise_and(thresh, thresh, mask=mask))
-                detecciones[pid] = (cambios / area) > self.umbral_ocupacion
-
-            parking_manager.actualizar_desde_camara(detecciones)
-
-            vista = frame.copy()
-            for pid, poly in poligonos.items():
-                info = parking_manager.plazas.get(pid, {})
-                estado = info.get("estado", "LIBRE")
-                patente = info.get("patente_asignada")
-                color = (0, 255, 0) if estado == "LIBRE" else (0, 255, 255) if estado == "ASIGNADO" else (0, 0, 255)
-                cv2.polylines(vista, [poly], True, color, 2)
-                texto = f"{pid}: {estado}" + (f" [{patente}]" if patente else "")
-                cv2.putText(vista, texto, tuple(poly[0]), cv2.FONT_HERSHEY_SIMPLEX, 0.55, color, 2)
-
-            self.ultimo_frame_anotado = vista
+            self.procesar_frame(frame)
             time.sleep(0.15)
 
         cap.release()

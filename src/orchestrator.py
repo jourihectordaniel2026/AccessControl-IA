@@ -25,7 +25,16 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Parking-Total", "X-Parking-Libres", "X-Parking-Asignadas", "X-Parking-Ocupadas"],
 )
+
+
+@app.middleware("http")
+async def add_permissions_policy_header(request, call_next):
+    """Permite explícitamente el acceso a cámara en el mismo origen."""
+    response = await call_next(request)
+    response.headers.setdefault("Permissions-Policy", "camera=(self)")
+    return response
 
 # Servir index.html en la raíz
 PROJECT_ROOT = Path(__file__).resolve().parent.parent

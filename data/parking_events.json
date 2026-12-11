@@ -1,9 +1,9 @@
 [
   {
-    "timestamp": "2026-12-10T16:45:11",
+    "timestamp": "2026-12-10T22:00:02",
     "tipo": "ASIGNACION_INGRESO",
-    "patente": "AUTH-001",
+    "patente": "ABC-123",
     "plaza_id": "P1",
-    "detalle": "Plaza P1 asignada al ingresar AUTH-001"
+    "detalle": "Plaza P1 asignada al ingresar ABC-123"
   }
 ]

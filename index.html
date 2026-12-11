@@ -103,32 +103,94 @@
                 <div class="row justify-content-center">
                     <div class="col-md-10">
                         <div class="card card-custom p-4 bg-white">
-                            <div class="d-flex justify-content-between align-items-center mb-3">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                                 <h3 class="mb-0 text-secondary">🎯 Calibración de Plazas</h3>
-                                <span class="badge bg-secondary" id="calib-cam-index">Cámara: 1</span>
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <span class="badge bg-secondary" id="cam-permission-badge">Permiso: Verificando...</span>
+                                    <span class="badge bg-info text-dark" id="cam-count-badge">Cámaras: 0</span>
+                                    <span class="badge bg-secondary" id="calib-cam-index">Sin iniciar</span>
+                                </div>
+                            </div>
+
+                            <!-- Aviso de contexto seguro / permisos -->
+                            <div id="cam-permission-alert" class="alert alert-warning d-none mb-3" role="alert">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                    <div id="cam-permission-alert-text" class="small"></div>
+                                    <button class="btn btn-sm btn-warning" type="button" onclick="solicitarPermisoYDetectar()">🔓 Permitir y Detectar Cámaras</button>
+                                </div>
                             </div>
 
                             <!-- Parámetros de cámara -->
-                            <div class="row mb-4" id="calib-parametros">
-                                <div class="col-md-4">
-                                    <label class="form-label small mb-1">Índice de cámara</label>
-                                    <select class="form-select form-select-sm" id="calib-cam-select">
-                                        <option value="0">0 - Cámara integrada</option>
-                                        <option value="1" selected>1 - USB Brio 100</option>
-                                        <option value="2">2 - Otra USB</option>
+                            <div class="row g-2 mb-4" id="calib-parametros">
+                                <div class="col-md-3">
+                                    <label class="form-label small mb-1" for="calib-source-select">Modo de cámara</label>
+                                    <select class="form-select form-select-sm" id="calib-source-select" onchange="cambiarOrigenCamara('calib')">
+                                        <option value="navegador" selected>Navegador (WebRTC)</option>
+                                        <option value="servidor">Servidor (OpenCV)</option>
                                     </select>
                                 </div>
                                 <div class="col-md-4">
-                                    <label class="form-label small mb-1">Resolución</label>
+                                    <label class="form-label small mb-1" for="calib-cam-select">Elegir cámara</label>
+                                    <div class="input-group input-group-sm">
+                                        <select class="form-select form-select-sm" id="calib-cam-select" onchange="onSeleccionCamaraCambio('calib')"></select>
+                                        <button class="btn btn-outline-secondary" type="button" title="Refrescar lista de cámaras" onclick="refrescarCamarasUI(true)">🔄</button>
+                                    </div>
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label small mb-1" for="calib-res-select">Resolución</label>
                                     <select class="form-select form-select-sm" id="calib-res-select">
                                         <option value="1280x720" selected>1280 × 720 (HD)</option>
                                         <option value="640x480">640 × 480 (VGA)</option>
                                     </select>
                                 </div>
-                                <div class="col-md-4 d-flex align-items-end">
+                                <div class="col-md-3 d-flex align-items-end gap-1">
                                     <button class="btn btn-outline-primary btn-sm w-100" onclick="iniciarVistaPrevia()" id="btn-vista-previa">
-                                        👁️ Vista Previa Cámara
+                                        👁️ Vista Previa
                                     </button>
+                                    <button class="btn btn-outline-secondary btn-sm" type="button" title="Detener vista previa y liberar cámara" onclick="detenerVistaPrevia()" id="btn-detener-preview" disabled>
+                                        ⏹️
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Panel de Administración de Plazas -->
+                            <div class="card bg-light border mb-4" id="admin-plazas-panel">
+                                <div class="card-body py-3">
+                                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                        <h6 class="mb-0 text-dark fw-bold">⚙️ Administración de Plazas</h6>
+                                        <span class="badge bg-dark" id="admin-plazas-summary">Sin plazas configuradas</span>
+                                    </div>
+                                    <div class="row g-2 align-items-end">
+                                        <div class="col-sm-3 col-md-2">
+                                            <label class="form-label small mb-1" for="admin-plazas-cantidad">Cantidad</label>
+                                            <input type="number" class="form-control form-control-sm" id="admin-plazas-cantidad" min="1" max="100" value="4">
+                                        </div>
+                                        <div class="col-sm-3 col-md-2">
+                                            <label class="form-label small mb-1" for="admin-plazas-prefijo">Prefijo</label>
+                                            <input type="text" class="form-control form-control-sm" id="admin-plazas-prefijo" maxlength="4" value="P" placeholder="P">
+                                        </div>
+                                        <div class="col-sm-6 col-md-3">
+                                            <button class="btn btn-primary btn-sm w-100" type="button" onclick="aplicarCantidadPlazasAdmin()">
+                                                ✅ Definir Plazas
+                                            </button>
+                                        </div>
+                                        <div class="col-sm-8 col-md-3">
+                                            <label class="form-label small mb-1" for="admin-plaza-custom">Agregar plaza puntual</label>
+                                            <input type="text" class="form-control form-control-sm" id="admin-plaza-custom" placeholder="Ej: M1 o VIP1">
+                                        </div>
+                                        <div class="col-sm-4 col-md-2">
+                                            <button class="btn btn-outline-primary btn-sm w-100" type="button" onclick="agregarPlazaPersonalizadaAdmin()">
+                                                ➕ Agregar
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div id="admin-plazas-chips" class="d-flex flex-wrap gap-1 mt-2"></div>
+                                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
+                                        <small class="text-muted" id="admin-plazas-help">Definí primero cuántas plazas hay (ej. 4, 10 o 18) y elegí una plaza para activar su ROI.</small>
+                                        <button class="btn btn-outline-success btn-sm d-none" type="button" id="btn-admin-activar-roi" onclick="usarPlanoBaseGuardado()">
+                                            🎯 Abrir Editor ROI con Plano Guardado
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
 
@@ -140,34 +202,53 @@
                                         <strong>Encuadre en vivo</strong>: Acomodá la cámara y el plano impreso hasta que todas las plazas entren bien encuadradas y derechas.
                                     </div>
                                 </div>
-                                <div class="text-center" id="preview-container" style="position: relative; display: inline-block;">
-                                    <img id="preview-frame" src="" alt="Vista previa cámara" class="img-fluid rounded border" style="width: 100%; max-width: 800px; height: auto; min-height: 240px; object-fit: contain; background: #f8f9fa;">
-                                    <div id="preview-overlay" class="center-lines d-none"></div>
-                                    <div class="text-center text-muted py-5" id="preview-placeholder">
-                                        <div class="spinner-border text-primary" role="status"></div>
-                                        <p class="mt-2">Presioná "Vista Previa Cámara" para iniciar</p>
+                                <div class="text-center">
+                                    <div id="preview-container" style="position: relative; display: inline-block; max-width: 800px; width: 100%;">
+                                        <video id="preview-video" autoplay playsinline muted class="img-fluid rounded border d-none" style="width: 100%; max-width: 800px; height: auto; background: #000;"></video>
+                                        <img id="preview-frame" src="" alt="Vista previa cámara" class="img-fluid rounded border d-none" style="width: 100%; max-width: 800px; height: auto; min-height: 240px; object-fit: contain; background: #f8f9fa;">
+                                        <div id="preview-overlay" class="center-lines d-none"></div>
+                                        <div class="text-center text-muted py-5 border rounded bg-light" id="preview-placeholder">
+                                            <p class="mb-1">Presioná <strong>"👁️ Vista Previa"</strong> para activar la cámara seleccionada</p>
+                                            <small class="text-muted">Si tenés más de una cámara conectada, elegila en el selector superior.</small>
+                                        </div>
                                     </div>
                                 </div>
                                 <div id="calib-error-msg" class="text-center text-danger small mt-2 d-none" style="min-height: 1.2em;"></div>
-                                <div class="text-center mt-3">
+                                <div class="text-center mt-3 d-flex flex-wrap justify-content-center gap-2">
                                     <button class="btn btn-warning btn-lg" onclick="capturarPlanoBase()" id="btn-capturar" disabled>
                                         📸 Capturar Plano Base
+                                    </button>
+                                    <button class="btn btn-outline-success btn-lg d-none" type="button" onclick="usarPlanoBaseGuardado()" id="btn-usar-plano-guardado">
+                                        🖼️ Usar Plano Guardado
                                     </button>
                                 </div>
                             </div>
 
                             <!-- PASO 2: Marcado de Plazas -->
                             <div id="paso2-marcado" class="d-none">
-                                <div class="alert alert-success d-flex align-items-center">
-                                    <span class="badge bg-success me-2 fs-6">PASO 2</span>
-                                    <div>
-                                        <strong>Marcado de plazas</strong>: Hacé clic en las 4 esquinas de cada plaza en orden (arriba-izq, arriba-der, abajo-der, abajo-izq). 
+                                <div class="alert alert-success d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                    <div class="d-flex align-items-center">
+                                        <span class="badge bg-success me-2 fs-6">PASO 2</span>
+                                        <div>
+                                            <strong id="calib-selected-banner">Seleccioná una plaza de la lista y marcá su ROI con el mouse</strong>
+                                            <div class="small text-muted" id="calib-mode-hint">Modo actual: Arrastrá con el mouse formando un rectángulo sobre la plaza elegida.</div>
+                                        </div>
+                                    </div>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <select class="form-select form-select-sm" id="calib-draw-mode" onchange="cambiarModoDibujoCalib()">
+                                            <option value="rect" selected>🖱️ Arrastrar Rectángulo (Rápido)</option>
+                                            <option value="points">📐 4 Esquinas (Perspectiva)</option>
+                                        </select>
+                                        <button class="btn btn-outline-secondary btn-sm text-nowrap" type="button" onclick="volverAPaso1Calib()">
+                                            ⬅️ Paso 1
+                                        </button>
                                     </div>
                                 </div>
                                 <div class="row">
                                     <div class="col-md-8">
-                                        <div id="calib-canvas-container" style="position: relative; display: inline-block;">
-                                            <img id="calib-frame" src="" alt="Frame de calibración" class="d-none" style="max-width: 100%; height: auto; cursor: crosshair;">
+                                        <div id="calib-canvas-container" style="position: relative; display: inline-block; user-select: none;">
+                                            <img id="calib-frame" src="" alt="Frame de calibración" draggable="false" class="d-none" style="max-width: 100%; height: auto; cursor: crosshair; display: block;">
+                                            <canvas id="calib-draw-canvas" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none;"></canvas>
                                             <div class="text-center text-muted py-5" id="calib-placeholder">
                                                 <div class="spinner-border text-primary" role="status"></div>
                                                 <p class="mt-2">Cargando plano base...</p>
@@ -177,9 +258,13 @@
                                     <div class="col-md-4">
                                         <div class="card bg-light">
                                             <div class="card-body">
-                                                <h6 class="card-title">Plazas definidas</h6>
-                                                <ul class="list-group list-group-flush" id="calib-plazas-list">
-                                                    <li class="list-group-item text-muted text-center py-3">Ninguna plaza definida aún</li>
+                                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                                    <h6 class="card-title mb-0">Plazas para calibrar</h6>
+                                                    <span class="badge bg-secondary" id="calib-plazas-counter">0 / 0</span>
+                                                </div>
+                                                <small class="text-muted d-block mb-2">Hacé clic en una plaza para habilitar su ROI con el mouse:</small>
+                                                <ul class="list-group list-group-flush mb-2" id="calib-plazas-list" style="max-height: 320px; overflow-y: auto;">
+                                                    <li class="list-group-item text-muted text-center py-3">Configurá la cantidad de plazas arriba</li>
                                                 </ul>
                                                 <div class="mt-3">
                                                     <div class="d-grid gap-2">
@@ -212,17 +297,48 @@
                 <div class="row justify-content-center">
                     <div class="col-md-10">
                         <div class="card card-custom p-4 bg-white">
-                            <div class="d-flex justify-content-between align-items-center mb-3">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                                 <h3 class="mb-0 text-secondary">📹 Monitor en Vivo</h3>
-                                <div>
-                                    <button class="btn btn-success btn-sm me-2" onclick="iniciarMonitor()">▶️ Iniciar Monitor</button>
-                                    <button class="btn btn-danger btn-sm" onclick="detenerMonitor()">⏹️ Detener Monitor</button>
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <span class="badge bg-secondary" id="monitor-status-badge">Detenido</span>
+                                    <button class="btn btn-success btn-sm" id="btn-monitor-iniciar" onclick="iniciarMonitor()">▶️ Iniciar Monitor</button>
+                                    <button class="btn btn-danger btn-sm" id="btn-monitor-detener" onclick="detenerMonitor()" disabled>⏹️ Detener Monitor</button>
                                 </div>
                             </div>
+
+                            <!-- Selector de cámara para Monitor -->
+                            <div class="row g-2 mb-3">
+                                <div class="col-md-3">
+                                    <label class="form-label small mb-1" for="monitor-source-select">Modo de cámara</label>
+                                    <select class="form-select form-select-sm" id="monitor-source-select" onchange="cambiarOrigenCamara('monitor')">
+                                        <option value="navegador" selected>Navegador (WebRTC)</option>
+                                        <option value="servidor">Servidor (OpenCV)</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small mb-1" for="monitor-cam-select">Elegir cámara</label>
+                                    <div class="input-group input-group-sm">
+                                        <select class="form-select form-select-sm" id="monitor-cam-select" onchange="onSeleccionCamaraCambio('monitor')"></select>
+                                        <button class="btn btn-outline-secondary" type="button" title="Refrescar lista de cámaras" onclick="refrescarCamarasUI(true)">🔄</button>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small mb-1" for="monitor-res-select">Resolución</label>
+                                    <select class="form-select form-select-sm" id="monitor-res-select">
+                                        <option value="1280x720" selected>1280 × 720 (HD)</option>
+                                        <option value="640x480">640 × 480 (VGA)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div id="monitor-error-msg" class="alert alert-danger d-none small mb-3" role="alert"></div>
+
                             <div class="text-center">
+                                <video id="monitor-video" autoplay playsinline muted class="d-none"></video>
                                 <img id="video-feed" src="" alt="Video feed" class="img-fluid rounded border d-none" style="max-height: 600px;">
-                                <div id="video-placeholder" class="text-muted py-5">
-                                    <p>Presioná "Iniciar Monitor" para ver la transmisión en vivo</p>
+                                <div id="video-placeholder" class="text-muted py-5 border rounded bg-light">
+                                    <p class="mb-1">Presioná <strong>"▶️ Iniciar Monitor"</strong> para ver la transmisión en vivo con detección de plazas</p>
+                                    <small class="text-muted">Podés elegir cualquier cámara disponible arriba.</small>
                                 </div>
                             </div>
                         </div>
@@ -305,6 +421,24 @@
         let previewInterval = null;
         let calibrationStep = 1; // 1 = encuadre, 2 = marcado
         let previewStreamUrl = null;
+        let previewMediaStream = null;
+        let monitorMediaStream = null;
+        let monitorRunning = false;
+        let monitorLoopTimer = null;
+        let browserCameras = [];
+        let serverCameras = [];
+        let currentCalibBlobUrl = null;
+        let currentMonitorBlobUrl = null;
+        let calibAdminState = {
+            plazas_definidas: [],
+            plazas: {},
+            plaza_seleccionada: null,
+            activa: false,
+            tiene_plano_guardado: false
+        };
+        let dragRoiStart = null;
+        let isDraggingRoi = false;
+        const offscreenCanvas = document.createElement('canvas');
 
         // ===== FUNCIONES GARITA =====
         async function checkAccess() {
@@ -371,105 +505,959 @@
             }
         }
 
+        // ===== GESTIÓN DE PERMISOS Y MULTI-CÁMARA =====
+        function esContextoSeguroParaCamara() {
+            const proto = window.location.protocol;
+            const host = window.location.hostname;
+            if (proto === 'file:') return false;
+            if (window.isSecureContext) return true;
+            return proto === 'https:' || host === 'localhost' || host === '127.0.0.1';
+        }
+
+        function mostrarAlertaPermisos(tipo, htmlMensaje) {
+            const alertBox = document.getElementById('cam-permission-alert');
+            const alertText = document.getElementById('cam-permission-alert-text');
+            alertBox.className = `alert alert-${tipo} mb-3`;
+            alertText.innerHTML = htmlMensaje;
+            alertBox.classList.remove('d-none');
+        }
+
+        function ocultarAlertaPermisos() {
+            document.getElementById('cam-permission-alert').classList.add('d-none');
+        }
+
+        async function verificarPermisoCamara() {
+            const badge = document.getElementById('cam-permission-badge');
+
+            if (!esContextoSeguroParaCamara()) {
+                badge.className = 'badge bg-danger';
+                badge.innerText = 'Permiso: Bloqueado (origen no seguro)';
+                mostrarAlertaPermisos(
+                    'danger',
+                    '<strong>Navegador restringido:</strong> Estás abriendo la página desde <code>' +
+                    window.location.protocol + '</code>. Los navegadores bloquean el acceso a la cámara web fuera de <code>http://localhost:8000</code> o HTTPS. ' +
+                    'Abrí <a href="http://localhost:8000/" class="alert-link">http://localhost:8000/</a>.'
+                );
+                return 'insecure';
+            }
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                badge.className = 'badge bg-danger';
+                badge.innerText = 'Permiso: API no soportada';
+                mostrarAlertaPermisos(
+                    'warning',
+                    'Tu navegador no expone <code>navigator.mediaDevices.getUserMedia</code>. Probá con Chrome/Edge actualizados o usá el modo <strong>Servidor (OpenCV)</strong>.'
+                );
+                return 'unsupported';
+            }
+
+            if (navigator.permissions && navigator.permissions.query) {
+                try {
+                    const status = await navigator.permissions.query({ name: 'camera' });
+                    actualizarUIPorEstadoPermiso(status.state);
+                    status.onchange = () => {
+                        actualizarUIPorEstadoPermiso(status.state);
+                        if (status.state === 'granted') {
+                            detectarCamarasNavegador(false);
+                        }
+                    };
+                    return status.state;
+                } catch (e) {
+                    // Algunos navegadores no permiten permissions.query({name:'camera'})
+                }
+            }
+
+            badge.className = 'badge bg-warning text-dark';
+            badge.innerText = 'Permiso: Pendiente';
+            return 'prompt';
+        }
+
+        function actualizarUIPorEstadoPermiso(state) {
+            const badge = document.getElementById('cam-permission-badge');
+            if (state === 'granted') {
+                badge.className = 'badge bg-success';
+                badge.innerText = '✅ Permiso: Concedido';
+                ocultarAlertaPermisos();
+            } else if (state === 'denied') {
+                badge.className = 'badge bg-danger';
+                badge.innerText = '🚫 Permiso: Bloqueado';
+                mostrarAlertaPermisos(
+                    'danger',
+                    '<strong>Permiso de cámara bloqueado en el navegador.</strong> Hacé clic en el ícono de candado/cámara en la barra de direcciones, seleccioná <strong>Permitir</strong> para la cámara y luego presioná <em>Permitir y Detectar Cámaras</em>.'
+                );
+            } else {
+                badge.className = 'badge bg-warning text-dark';
+                badge.innerText = '⚠️ Permiso: Pendiente';
+                mostrarAlertaPermisos(
+                    'warning',
+                    'Para listar todas tus cámaras con su nombre real y evitar bloqueos, autorizá el permiso de cámara.'
+                );
+            }
+        }
+
+        function describirErrorCamara(error) {
+            const name = error?.name || '';
+            if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+                actualizarUIPorEstadoPermiso('denied');
+                return 'Permiso de cámara denegado por el usuario o bloqueado por el navegador. Habilitalo en el ícono de la barra de direcciones.';
+            }
+            if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+                return 'No se encontró ninguna cámara web conectada (o el dispositivo elegido fue desconectado).';
+            }
+            if (name === 'NotReadableError' || name === 'TrackStartError') {
+                return 'La cámara está ocupada por otra aplicación o proceso (ej. Zoom, Teams o el backend OpenCV). Cerrala o cambiá de cámara.';
+            }
+            if (name === 'OverconstrainedError') {
+                return 'La cámara seleccionada no soporta la resolución pedida.';
+            }
+            if (name === 'SecurityError') {
+                return 'Contexto no seguro: abrí la aplicación en http://localhost:8000/ o HTTPS para usar la cámara.';
+            }
+            return error?.message || 'Error desconocido al acceder a la cámara.';
+        }
+
+        async function abrirStreamNavegador(deviceId, width, height) {
+            if (!esContextoSeguroParaCamara()) {
+                throw Object.assign(new Error('Contexto no seguro'), { name: 'SecurityError' });
+            }
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                throw new Error('navigator.mediaDevices.getUserMedia no está disponible en este navegador.');
+            }
+
+            const intentos = [];
+            if (deviceId) {
+                intentos.push({ video: { deviceId: { exact: deviceId }, width: { ideal: width }, height: { ideal: height } }, audio: false });
+                intentos.push({ video: { deviceId: { exact: deviceId } }, audio: false });
+                intentos.push({ video: { deviceId: { ideal: deviceId } }, audio: false });
+            } else {
+                intentos.push({ video: { width: { ideal: width }, height: { ideal: height } }, audio: false });
+                intentos.push({ video: true, audio: false });
+            }
+
+            let ultimoError = null;
+            let servidorLiberado = false;
+
+            for (const constraints of intentos) {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia(constraints);
+                    actualizarUIPorEstadoPermiso('granted');
+                    return stream;
+                } catch (err) {
+                    ultimoError = err;
+                    if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError' || err.name === 'SecurityError') {
+                        throw err;
+                    }
+                    if (err.name === 'NotReadableError' && !servidorLiberado) {
+                        servidorLiberado = true;
+                        try {
+                            await fetch(`${API_BASE}/api/parking/camaras/liberar`, { method: 'POST' });
+                            const retryStream = await navigator.mediaDevices.getUserMedia(constraints);
+                            actualizarUIPorEstadoPermiso('granted');
+                            return retryStream;
+                        } catch (retryErr) {
+                            ultimoError = retryErr;
+                        }
+                    }
+                }
+            }
+            throw ultimoError || new Error('No se pudo iniciar la cámara web.');
+        }
+
+        async function detectarCamarasNavegador(solicitarPermiso = false) {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
+                browserCameras = [];
+                poblarSelectoresCamaras();
+                return [];
+            }
+
+            let devices = await navigator.mediaDevices.enumerateDevices();
+            let videoInputs = devices.filter(d => d.kind === 'videoinput');
+            const sinLabels = videoInputs.length === 0 || videoInputs.every(d => !d.label);
+
+            if (solicitarPermiso && sinLabels && esContextoSeguroParaCamara()) {
+                try {
+                    const tempStream = await abrirStreamNavegador(null, 640, 480);
+                    tempStream.getTracks().forEach(t => t.stop());
+                    devices = await navigator.mediaDevices.enumerateDevices();
+                    videoInputs = devices.filter(d => d.kind === 'videoinput');
+                } catch (err) {
+                    const msg = describirErrorCamara(err);
+                    document.getElementById('calib-error-msg').innerText = msg;
+                    document.getElementById('calib-error-msg').classList.remove('d-none');
+                }
+            }
+
+            browserCameras = videoInputs.map((d, i) => ({
+                id: d.deviceId,
+                label: d.label || `Cámara web ${i + 1} (autorizá permisos para ver nombre)`
+            }));
+
+            poblarSelectoresCamaras();
+            return browserCameras;
+        }
+
+        async function detectarCamarasServidor() {
+            try {
+                const resp = await fetch(`${API_BASE}/api/parking/camaras`);
+                if (!resp.ok) throw new Error('Error consultando cámaras del servidor');
+                const data = await resp.json();
+                if (Array.isArray(data.camaras) && data.camaras.length > 0) {
+                    serverCameras = data.camaras.map(c => ({
+                        id: String(c.index),
+                        label: c.label || `Servidor Cam ${c.index}`
+                    }));
+                } else {
+                    serverCameras = [
+                        { id: '0', label: '0 - Cámara integrada (servidor)' },
+                        { id: '1', label: '1 - USB externa (servidor)' },
+                        { id: '2', label: '2 - Otra USB (servidor)' }
+                    ];
+                }
+            } catch (e) {
+                serverCameras = [
+                    { id: '0', label: '0 - Cámara integrada (servidor)' },
+                    { id: '1', label: '1 - USB externa (servidor)' },
+                    { id: '2', label: '2 - Otra USB (servidor)' }
+                ];
+            }
+            poblarSelectoresCamaras();
+            return serverCameras;
+        }
+
+        function poblarSelectoresCamaras() {
+            const pares = [
+                { sourceId: 'calib-source-select', selectId: 'calib-cam-select' },
+                { sourceId: 'monitor-source-select', selectId: 'monitor-cam-select' }
+            ];
+
+            const savedCamId = localStorage.getItem('parking_selected_cam_id') || '';
+
+            pares.forEach(({ sourceId, selectId }) => {
+                const source = document.getElementById(sourceId).value;
+                const select = document.getElementById(selectId);
+                const prevVal = select.value || savedCamId;
+                const lista = source === 'navegador' ? browserCameras : serverCameras;
+
+                select.innerHTML = '';
+                if (lista.length === 0) {
+                    const opt = document.createElement('option');
+                    opt.value = '';
+                    opt.text = source === 'navegador'
+                        ? 'Ninguna cámara detectada (hacé clic en 🔄)'
+                        : 'Sin cámaras detectadas en servidor';
+                    select.appendChild(opt);
+                } else {
+                    lista.forEach((cam, idx) => {
+                        const opt = document.createElement('option');
+                        opt.value = cam.id;
+                        opt.text = lista.length > 1 ? `[${idx + 1}/${lista.length}] ${cam.label}` : cam.label;
+                        select.appendChild(opt);
+                    });
+                    if (prevVal && lista.some(c => c.id === prevVal)) {
+                        select.value = prevVal;
+                    }
+                }
+            });
+
+            const calibSource = document.getElementById('calib-source-select').value;
+            const count = (calibSource === 'navegador' ? browserCameras : serverCameras).length;
+            const countBadge = document.getElementById('cam-count-badge');
+            countBadge.innerText = count === 1 ? 'Cámara: 1 detectada' : `Cámaras: ${count} detectadas`;
+            countBadge.className = count > 1 ? 'badge bg-primary' : count === 1 ? 'badge bg-info text-dark' : 'badge bg-secondary';
+        }
+
+        async function solicitarPermisoYDetectar() {
+            await detectarCamarasNavegador(true);
+            await verificarPermisoCamara();
+        }
+
+        async function refrescarCamarasUI(solicitarSiFalta = false) {
+            const calibSource = document.getElementById('calib-source-select').value;
+            const monSource = document.getElementById('monitor-source-select').value;
+            if (calibSource === 'navegador' || monSource === 'navegador') {
+                await detectarCamarasNavegador(solicitarSiFalta);
+            }
+            if (calibSource === 'servidor' || monSource === 'servidor') {
+                await detectarCamarasServidor();
+            }
+        }
+
+        async function cambiarOrigenCamara(panel) {
+            if (panel === 'calib') {
+                detenerVistaPrevia();
+            } else {
+                await detenerMonitor();
+            }
+            const source = document.getElementById(`${panel}-source-select`).value;
+            if (source === 'servidor' && serverCameras.length === 0) {
+                await detectarCamarasServidor();
+            } else if (source === 'navegador') {
+                await detectarCamarasNavegador(false);
+            } else {
+                poblarSelectoresCamaras();
+            }
+        }
+
+        async function onSeleccionCamaraCambio(panel) {
+            const select = document.getElementById(`${panel}-cam-select`);
+            const val = select.value;
+            if (val) {
+                localStorage.setItem('parking_selected_cam_id', val);
+            }
+            // Sincronizar el otro selector si comparten el mismo modo
+            const otherPanel = panel === 'calib' ? 'monitor' : 'calib';
+            if (document.getElementById(`${panel}-source-select`).value === document.getElementById(`${otherPanel}-source-select`).value) {
+                const otherSelect = document.getElementById(`${otherPanel}-cam-select`);
+                if ([...otherSelect.options].some(o => o.value === val)) {
+                    otherSelect.value = val;
+                }
+            }
+            // Si la cámara estaba activa en ese panel, reiniciar con la nueva cámara elegida
+            if (panel === 'calib' && (previewMediaStream || previewStreamUrl)) {
+                detenerVistaPrevia();
+                await iniciarVistaPrevia();
+            } else if (panel === 'monitor' && monitorRunning) {
+                await detenerMonitor();
+                await iniciarMonitor();
+            }
+        }
+
+        function detenerStreamMedia(stream) {
+            if (stream) {
+                stream.getTracks().forEach(track => {
+                    try { track.stop(); } catch (e) {}
+                });
+            }
+        }
+
+        function capturarFrameVideoComoBlob(videoEl, quality = 0.9) {
+            return new Promise((resolve, reject) => {
+                const w = videoEl.videoWidth || 1280;
+                const h = videoEl.videoHeight || 720;
+                if (!w || !h) {
+                    reject(new Error('El video aún no tiene dimensiones válidas. Esperá un instante e intentá de nuevo.'));
+                    return;
+                }
+                offscreenCanvas.width = w;
+                offscreenCanvas.height = h;
+                const ctx = offscreenCanvas.getContext('2d');
+                ctx.drawImage(videoEl, 0, 0, w, h);
+                offscreenCanvas.toBlob(blob => {
+                    if (blob) resolve(blob);
+                    else reject(new Error('No se pudo capturar imagen desde la cámara.'));
+                }, 'image/jpeg', quality);
+            });
+        }
+
         // ===== FUNCIONES CALIBRACIÓN WEB - 2 PASOS =====
-        
+
+        function detenerVistaPrevia() {
+            detenerStreamMedia(previewMediaStream);
+            previewMediaStream = null;
+            previewStreamUrl = null;
+
+            const previewVideo = document.getElementById('preview-video');
+            previewVideo.srcObject = null;
+            previewVideo.classList.add('d-none');
+
+            const previewImg = document.getElementById('preview-frame');
+            previewImg.onerror = null;
+            previewImg.src = '';
+            previewImg.classList.add('d-none');
+
+            document.getElementById('preview-overlay').classList.add('d-none');
+            document.getElementById('preview-placeholder').style.display = 'block';
+            document.getElementById('btn-vista-previa').disabled = false;
+            document.getElementById('btn-detener-preview').disabled = true;
+            document.getElementById('btn-capturar').disabled = true;
+        }
+
         // PASO 1: Vista Previa / Encuadre
         async function iniciarVistaPrevia() {
-            const camIndex = parseInt(document.getElementById('calib-cam-select').value) || 1;
+            // Si el monitor estaba corriendo con la cámara, liberarlo primero para evitar bloqueo de hardware
+            if (monitorRunning) {
+                await detenerMonitor();
+            }
+
+            const source = document.getElementById('calib-source-select').value;
+            const camSelect = document.getElementById('calib-cam-select');
+            const selectedCam = camSelect.value;
+            const selectedLabel = camSelect.options[camSelect.selectedIndex]?.text || 'Cámara';
             const [width, height] = document.getElementById('calib-res-select').value.split('x').map(Number);
-            
-            document.getElementById('calib-cam-index').innerText = `Cámara: ${camIndex} (${width}x${height})`;
-            document.getElementById('preview-placeholder').style.display = 'none';
-            document.getElementById('preview-overlay').classList.remove('d-none');
-            document.getElementById('btn-vista-previa').disabled = true;
-            document.getElementById('btn-capturar').disabled = false;
-            document.getElementById('calib-status').innerText = 'Vista previa activa - Acomodá cámara y plano';
+
             document.getElementById('calib-error-msg').classList.add('d-none');
             document.getElementById('calib-error-msg').innerText = '';
 
+            if (source === 'navegador') {
+                detenerVistaPrevia();
+                try {
+                    const stream = await abrirStreamNavegador(selectedCam || null, width, height);
+                    previewMediaStream = stream;
+
+                    // Re-enumerar ahora que el permiso fue concedido para mostrar nombres reales
+                    await detectarCamarasNavegador(false);
+                    const trackSettings = stream.getVideoTracks()[0]?.getSettings?.() || {};
+                    if (trackSettings.deviceId) {
+                        camSelect.value = trackSettings.deviceId;
+                        localStorage.setItem('parking_selected_cam_id', trackSettings.deviceId);
+                    }
+
+                    const previewVideo = document.getElementById('preview-video');
+                    previewVideo.srcObject = stream;
+                    await previewVideo.play();
+                    previewVideo.classList.remove('d-none');
+                    document.getElementById('preview-frame').classList.add('d-none');
+                    document.getElementById('preview-placeholder').style.display = 'none';
+                    document.getElementById('preview-overlay').classList.remove('d-none');
+
+                    const realW = trackSettings.width || width;
+                    const realH = trackSettings.height || height;
+                    const labelFinal = camSelect.options[camSelect.selectedIndex]?.text || selectedLabel;
+                    document.getElementById('calib-cam-index').innerText = `${labelFinal} (${realW}x${realH})`;
+                    document.getElementById('btn-vista-previa').disabled = true;
+                    document.getElementById('btn-detener-preview').disabled = false;
+                    document.getElementById('btn-capturar').disabled = false;
+                    document.getElementById('calib-status').innerText = 'Vista previa activa (WebRTC) - Acomodá cámara y plano';
+                } catch (error) {
+                    console.error('Error iniciando cámara navegador:', error);
+                    const msg = describirErrorCamara(error);
+                    document.getElementById('calib-error-msg').innerText = msg;
+                    document.getElementById('calib-error-msg').classList.remove('d-none');
+                    document.getElementById('calib-status').innerText = 'Error: ' + msg;
+                    detenerVistaPrevia();
+                }
+                return;
+            }
+
+            // Modo Servidor (OpenCV MJPEG)
+            const camIndex = parseInt(selectedCam, 10);
+            const idxValido = Number.isNaN(camIndex) ? 1 : camIndex;
+            document.getElementById('calib-cam-index').innerText = `Servidor Cam ${idxValido} (${width}x${height})`;
+            document.getElementById('preview-placeholder').style.display = 'none';
+            document.getElementById('preview-video').classList.add('d-none');
+            document.getElementById('preview-overlay').classList.remove('d-none');
+            document.getElementById('btn-vista-previa').disabled = true;
+            document.getElementById('btn-detener-preview').disabled = false;
+            document.getElementById('btn-capturar').disabled = false;
+            document.getElementById('calib-status').innerText = 'Vista previa activa (Servidor OpenCV) - Acomodá cámara y plano';
+
             try {
-                // Usar el nuevo endpoint de stream MJPEG para calibración
-                previewStreamUrl = `${API_BASE}/api/parking/calibrar/stream?cam_index=${camIndex}&width=${width}&height=${height}&t=${Date.now()}`;
+                previewStreamUrl = `${API_BASE}/api/parking/calibrar/stream?cam_index=${idxValido}&width=${width}&height=${height}&t=${Date.now()}`;
                 const previewImg = document.getElementById('preview-frame');
-                previewImg.src = previewStreamUrl;
+                previewImg.classList.remove('d-none');
                 previewImg.onerror = function() {
                     const errUrl = this.src;
-                    document.getElementById('calib-error-msg').innerText = `Error cargando stream: ${errUrl} — El navegador no pudo mostrar la imagen MJPEG. Verificá que la cámara esté disponible y el servidor responda.`;
+                    document.getElementById('calib-error-msg').innerText = `Error cargando stream: ${errUrl} — Verificá que el servidor tenga acceso a la cámara.`;
                     document.getElementById('calib-error-msg').classList.remove('d-none');
                     this.classList.add('d-none');
                     document.getElementById('preview-placeholder').style.display = 'block';
-                    document.getElementById('preview-placeholder').innerHTML = '<div class="text-danger"><i class="bi bi-exclamation-triangle"></i> Error de carga — ver mensaje abajo</div>';
                 };
-                
+                previewImg.src = previewStreamUrl;
+            } catch (error) {
+                console.error('Error:', error);
+                document.getElementById('calib-error-msg').innerText = 'Error JS: ' + error.message;
+                document.getElementById('calib-error-msg').classList.remove('d-none');
+            }
+        }
+
+        // ===== ADMINISTRACIÓN DE PLAZAS Y ROI POR PLAZA =====
+        function actualizarEstadoAdminLocal(estado) {
+            calibAdminState = {
+                plazas_definidas: estado.plazas_definidas || [],
+                plazas: estado.plazas || {},
+                plaza_seleccionada: estado.plaza_seleccionada || null,
+                activa: Boolean(estado.activa),
+                tiene_plano_guardado: Boolean(
+                    estado.tiene_plano_guardado !== undefined
+                        ? estado.tiene_plano_guardado
+                        : calibAdminState.tiene_plano_guardado
+                )
+            };
+            renderizarListaPlazasAdmin();
+        }
+
+        async function cargarEstadoCalibracion() {
+            try {
+                const resp = await fetch(`${API_BASE}/api/parking/calibrar/estado`);
+                if (!resp.ok) return;
+                const estado = await resp.json();
+                actualizarEstadoAdminLocal(estado);
+            } catch (e) {
+                // Silencioso
+            }
+        }
+
+        async function aplicarCantidadPlazasAdmin() {
+            const cantidad = parseInt(document.getElementById('admin-plazas-cantidad').value, 10);
+            const prefijo = (document.getElementById('admin-plazas-prefijo').value || 'P').trim().toUpperCase();
+            if (Number.isNaN(cantidad) || cantidad < 1 || cantidad > 100) {
+                alert('Ingresá una cantidad de plazas válida entre 1 y 100.');
+                return;
+            }
+            try {
+                const resp = await fetch(`${API_BASE}/api/parking/admin/plazas`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ cantidad, prefijo })
+                });
+                const data = await resp.json();
+                if (!resp.ok) throw new Error(data.detail || 'Error configurando plazas');
+                actualizarEstadoAdminLocal(data);
+                if (calibAdminState.activa) {
+                    await calibrarActualizarFrame();
+                } else if (calibAdminState.tiene_plano_guardado) {
+                    await usarPlanoBaseGuardado();
+                }
+            } catch (err) {
+                alert('Error: ' + err.message);
+            }
+        }
+
+        async function agregarPlazaPersonalizadaAdmin() {
+            const input = document.getElementById('admin-plaza-custom');
+            const nueva = input.value.trim().toUpperCase();
+            if (!nueva) {
+                alert('Ingresá un nombre de plaza (ej: M1 o VIP1).');
+                return;
+            }
+            const lista = [...(calibAdminState.plazas_definidas || [])];
+            if (!lista.includes(nueva)) {
+                lista.push(nueva);
+            }
+            try {
+                const resp = await fetch(`${API_BASE}/api/parking/admin/plazas`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ nombres: lista })
+                });
+                const data = await resp.json();
+                if (!resp.ok) throw new Error(data.detail || 'Error agregando plaza');
+                input.value = '';
+                actualizarEstadoAdminLocal(data);
+                await seleccionarPlazaCalibracion(nueva);
+            } catch (err) {
+                alert('Error: ' + err.message);
+            }
+        }
+
+        async function seleccionarPlazaCalibracion(plazaId) {
+            try {
+                const resp = await fetch(`${API_BASE}/api/parking/calibrar/seleccionar`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ plaza_id: plazaId })
+                });
+                const data = await resp.json();
+                if (!resp.ok) throw new Error(data.detail || 'No se pudo seleccionar la plaza');
+                actualizarEstadoAdminLocal(data);
+                if (calibAdminState.activa) {
+                    await calibrarActualizarFrame();
+                    document.getElementById('calib-status').innerText = `🎯 Plaza ${plazaId} activa: dibujá su ROI con el mouse sobre el plano.`;
+                } else if (calibAdminState.tiene_plano_guardado) {
+                    await usarPlanoBaseGuardado();
+                } else {
+                    document.getElementById('calib-error-msg').innerText = `Plaza ${plazaId} seleccionada. Ahora presioná "👁️ Vista Previa" y "📸 Capturar Plano Base" para activar el editor de ROI.`;
+                    document.getElementById('calib-error-msg').classList.remove('d-none');
+                }
+            } catch (err) {
+                document.getElementById('calib-status').innerText = 'Error: ' + err.message;
+            }
+        }
+
+        async function eliminarRoiPlaza(plazaId, event) {
+            if (event) event.stopPropagation();
+            try {
+                const resp = await fetch(`${API_BASE}/api/parking/calibrar/roi/${encodeURIComponent(plazaId)}`, {
+                    method: 'DELETE'
+                });
+                const data = await resp.json();
+                if (!resp.ok) throw new Error(data.detail || 'No se pudo eliminar el ROI');
+                actualizarEstadoAdminLocal(data);
+                if (calibAdminState.activa) {
+                    await calibrarActualizarFrame();
+                }
+            } catch (err) {
+                document.getElementById('calib-status').innerText = 'Error: ' + err.message;
+            }
+        }
+
+        function renderizarListaPlazasAdmin() {
+            const definidas = calibAdminState.plazas_definidas || [];
+            const calibradas = calibAdminState.plazas || {};
+            const sel = calibAdminState.plaza_seleccionada;
+            const totalCal = Object.keys(calibradas).length;
+
+            const summary = document.getElementById('admin-plazas-summary');
+            if (definidas.length > 0) {
+                summary.className = totalCal === definidas.length ? 'badge bg-success' : 'badge bg-primary';
+                summary.innerText = `${definidas.length} plaza(s) definidas · ${totalCal} con ROI`;
+            } else {
+                summary.className = 'badge bg-dark';
+                summary.innerText = totalCal > 0 ? `${totalCal} plaza(s) libres` : 'Sin plazas configuradas';
+            }
+
+            // Botones para cargar plano guardado cuando aún estamos en Paso 1
+            const btnUsarGuardado = document.getElementById('btn-usar-plano-guardado');
+            const btnAdminActivar = document.getElementById('btn-admin-activar-roi');
+            const puedeAbrirGuardado = calibAdminState.tiene_plano_guardado && !calibAdminState.activa;
+            if (btnUsarGuardado) btnUsarGuardado.classList.toggle('d-none', !calibAdminState.tiene_plano_guardado);
+            if (btnAdminActivar) btnAdminActivar.classList.toggle('d-none', !puedeAbrirGuardado);
+
+            // Chips clicables siempre visibles dentro del panel de administración
+            const chipsContainer = document.getElementById('admin-plazas-chips');
+            if (chipsContainer) {
+                chipsContainer.innerHTML = '';
+                const idsChips = definidas.length > 0 ? definidas : Object.keys(calibradas);
+                idsChips.forEach(pid => {
+                    const tieneRoi = Boolean(calibradas[pid]);
+                    const esSel = pid === sel;
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = esSel
+                        ? 'btn btn-sm btn-warning fw-bold'
+                        : tieneRoi
+                            ? 'btn btn-sm btn-success'
+                            : 'btn btn-sm btn-outline-secondary';
+                    btn.innerText = esSel ? `🎯 ${pid}` : tieneRoi ? `✅ ${pid}` : pid;
+                    btn.title = `Seleccionar ${pid} para marcar su ROI`;
+                    btn.onclick = () => seleccionarPlazaCalibracion(pid);
+                    chipsContainer.appendChild(btn);
+                });
+            }
+
+            const helpEl = document.getElementById('admin-plazas-help');
+            if (helpEl) {
+                if (definidas.length === 0) {
+                    helpEl.innerText = 'Definí primero cuántas plazas hay (ej. 4, 10 o 18) y elegí una plaza para activar su ROI.';
+                } else if (!calibAdminState.activa && calibAdminState.tiene_plano_guardado) {
+                    helpEl.innerText = 'Hacé clic en cualquier plaza arriba (ej. P1) o en "Abrir Editor ROI con Plano Guardado" para marcar los ROI con el mouse.';
+                } else if (!calibAdminState.activa) {
+                    helpEl.innerText = `Plazas listas (${definidas.join(', ')}). Presioná "Vista Previa" y luego "Capturar Plano Base" para marcar sus ROI con el mouse.`;
+                } else {
+                    helpEl.innerText = sel
+                        ? `Plaza activa: ${sel}. Arrastrá con el mouse sobre el plano abajo para marcar su ROI.`
+                        : 'Seleccioná cualquier plaza para marcar o corregir su ROI.';
+                }
+            }
+
+            const counter = document.getElementById('calib-plazas-counter');
+            if (counter) {
+                counter.innerText = definidas.length > 0 ? `${totalCal} / ${definidas.length}` : `${totalCal}`;
+                counter.className = definidas.length > 0 && totalCal === definidas.length ? 'badge bg-success' : 'badge bg-secondary';
+            }
+
+            const banner = document.getElementById('calib-selected-banner');
+            if (banner) {
+                if (sel) {
+                    banner.innerText = `🎯 Marcando ROI para ${sel}`;
+                } else if (definidas.length > 0 && totalCal === definidas.length) {
+                    banner.innerText = '✅ Todas las plazas tienen ROI. Podés guardar o hacer clic en una plaza para remarcarla.';
+                } else if (definidas.length > 0) {
+                    banner.innerText = 'Seleccioná una plaza de la lista para marcar su ROI con el mouse';
+                } else {
+                    banner.innerText = 'Definí la cantidad de plazas arriba o marcá libremente sobre el plano';
+                }
+            }
+
+            const btnGuardar = document.getElementById('btn-guardar');
+            if (btnGuardar && calibAdminState.activa) {
+                btnGuardar.disabled = totalCal === 0;
+            }
+
+            const list = document.getElementById('calib-plazas-list');
+            if (!list) return;
+
+            const idsAMostrar = definidas.length > 0 ? definidas : Object.keys(calibradas);
+            if (idsAMostrar.length === 0) {
+                list.innerHTML = '<li class="list-group-item text-muted text-center py-3">Definí la cantidad de plazas en el panel superior (ej: 4 o 18)</li>';
+                return;
+            }
+
+            list.innerHTML = '';
+            idsAMostrar.forEach(pid => {
+                const tieneRoi = Boolean(calibradas[pid]);
+                const esSel = pid === sel;
+                const li = document.createElement('li');
+                li.className = `list-group-item list-group-item-action d-flex justify-content-between align-items-center py-2 ${esSel ? 'active' : ''}`;
+                li.style.cursor = 'pointer';
+                li.onclick = () => seleccionarPlazaCalibracion(pid);
+
+                const badgeHtml = esSel
+                    ? '<span class="badge bg-warning text-dark">🎯 Marcando</span>'
+                    : tieneRoi
+                        ? '<span class="badge bg-success">✅ ROI listo</span>'
+                        : '<span class="badge bg-secondary">⏳ Pendiente</span>';
+
+                const deleteBtn = tieneRoi
+                    ? `<button type="button" class="btn btn-sm ${esSel ? 'btn-outline-light' : 'btn-outline-danger'} py-0 px-1 ms-1" title="Borrar ROI de ${pid}">✖</button>`
+                    : '';
+
+                li.innerHTML = `
+                    <div class="d-flex align-items-center gap-2">
+                        <strong>${pid}</strong>
+                        ${badgeHtml}
+                    </div>
+                    <div>${deleteBtn}</div>
+                `;
+                if (tieneRoi) {
+                    const btn = li.querySelector('button');
+                    if (btn) btn.onclick = (ev) => eliminarRoiPlaza(pid, ev);
+                }
+                list.appendChild(li);
+            });
+
+            const pct = definidas.length > 0 ? Math.round((totalCal / definidas.length) * 100) : (totalCal > 0 ? 100 : 0);
+            const prog = document.getElementById('calib-progress');
+            if (prog) prog.style.width = `${pct}%`;
+        }
+
+        function cambiarModoDibujoCalib() {
+            const mode = document.getElementById('calib-draw-mode').value;
+            const hint = document.getElementById('calib-mode-hint');
+            if (mode === 'rect') {
+                hint.innerText = 'Modo actual: Arrastrá con el mouse formando un rectángulo sobre la plaza elegida.';
+            } else {
+                hint.innerText = 'Modo actual: Hacé clic en las 4 esquinas de la plaza elegida (arriba-izq, arriba-der, abajo-der, abajo-izq).';
+            }
+            limpiarCanvasDibujo();
+        }
+
+        function obtenerCoordenadasImagen(img, clientX, clientY) {
+            const rect = img.getBoundingClientRect();
+            const scaleX = img.naturalWidth / rect.width;
+            const scaleY = img.naturalHeight / rect.height;
+            const x = Math.max(0, Math.min(img.naturalWidth - 1, Math.round((clientX - rect.left) * scaleX)));
+            const y = Math.max(0, Math.min(img.naturalHeight - 1, Math.round((clientY - rect.top) * scaleY)));
+            return { x, y, dispX: clientX - rect.left, dispY: clientY - rect.top, rect };
+        }
+
+        function limpiarCanvasDibujo() {
+            const canvas = document.getElementById('calib-draw-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        function dibujarRectanguloTemporal(x1, y1, x2, y2, etiqueta) {
+            const img = document.getElementById('calib-frame');
+            const canvas = document.getElementById('calib-draw-canvas');
+            const rect = img.getBoundingClientRect();
+            if (canvas.width !== Math.round(rect.width) || canvas.height !== Math.round(rect.height)) {
+                canvas.width = Math.round(rect.width);
+                canvas.height = Math.round(rect.height);
+            }
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const rx = Math.min(x1, x2);
+            const ry = Math.min(y1, y2);
+            const rw = Math.abs(x2 - x1);
+            const rh = Math.abs(y2 - y1);
+            ctx.fillStyle = 'rgba(255, 193, 7, 0.25)';
+            ctx.fillRect(rx, ry, rw, rh);
+            ctx.strokeStyle = '#ffc107';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([6, 4]);
+            ctx.strokeRect(rx, ry, rw, rh);
+            ctx.setLineDash([]);
+            if (etiqueta) {
+                ctx.fillStyle = '#ffc107';
+                ctx.font = 'bold 14px sans-serif';
+                ctx.fillText(etiqueta, rx + 6, Math.max(16, ry + 18));
+            }
+        }
+
+        async function asignarRoiRectangulo(plazaId, p1, p2) {
+            const minX = Math.min(p1.x, p2.x);
+            const maxX = Math.max(p1.x, p2.x);
+            const minY = Math.min(p1.y, p2.y);
+            const maxY = Math.max(p1.y, p2.y);
+            const puntos = [
+                [minX, minY],
+                [maxX, minY],
+                [maxX, maxY],
+                [minX, maxY]
+            ];
+
+            try {
+                const response = await fetch(`${API_BASE}/api/parking/calibrar/roi`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ plaza_id: plazaId, puntos })
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.detail || 'Error guardando ROI');
+
+                actualizarEstadoAdminLocal(data);
+                document.getElementById('calib-status').innerText = data.siguiente_plaza
+                    ? `✅ ROI guardado para ${data.plaza}. Siguiente plaza habilitada: ${data.siguiente_plaza}`
+                    : `✅ ROI guardado para ${data.plaza}. Todas las plazas están listas para guardar.`;
+                await calibrarActualizarFrame();
             } catch (error) {
                 console.error('Error:', error);
                 document.getElementById('calib-status').innerText = 'Error: ' + error.message;
-                document.getElementById('calib-error-msg').innerText = 'Error JS: ' + error.message;
+            }
+        }
+
+        function activarPaso2ConBlob(blob) {
+            document.getElementById('calib-error-msg').classList.add('d-none');
+            document.getElementById('calib-error-msg').innerText = '';
+            document.getElementById('paso1-encuadre').classList.add('d-none');
+            document.getElementById('paso2-marcado').classList.remove('d-none');
+            document.getElementById('calib-placeholder').style.display = 'none';
+            const calibImg = document.getElementById('calib-frame');
+            if (currentCalibBlobUrl) URL.revokeObjectURL(currentCalibBlobUrl);
+            currentCalibBlobUrl = URL.createObjectURL(blob);
+            calibImg.src = currentCalibBlobUrl;
+            calibImg.classList.remove('d-none');
+            calibrationStep = 2;
+        }
+
+        function volverAPaso1Calib() {
+            calibrationStep = 1;
+            isDraggingRoi = false;
+            dragRoiStart = null;
+            limpiarCanvasDibujo();
+            document.getElementById('paso2-marcado').classList.add('d-none');
+            document.getElementById('paso1-encuadre').classList.remove('d-none');
+        }
+
+        async function usarPlanoBaseGuardado() {
+            try {
+                detenerVistaPrevia();
+                const response = await fetch(`${API_BASE}/api/parking/calibrar/usar_plano_guardado`, { method: 'POST' });
+                if (!response.ok) {
+                    const errData = await response.json().catch(() => ({}));
+                    throw new Error(errData.detail || 'No se pudo cargar el plano base guardado');
+                }
+                const blob = await response.blob();
+                activarPaso2ConBlob(blob);
+                await cargarEstadoCalibracion();
+                document.getElementById('calib-status').innerText = calibAdminState.plaza_seleccionada
+                    ? `Plano cargado - Arrastrá con el mouse para marcar el ROI de ${calibAdminState.plaza_seleccionada}`
+                    : 'Plano cargado - Seleccioná una plaza para marcar su ROI con el mouse';
+            } catch (error) {
+                console.error('Error:', error);
+                document.getElementById('calib-error-msg').innerText = error.message;
                 document.getElementById('calib-error-msg').classList.remove('d-none');
             }
         }
 
         // PASO 2: Capturar Plano Base y pasar a marcado
         async function capturarPlanoBase() {
-            const camIndex = parseInt(document.getElementById('calib-cam-select').value) || 1;
-            
+            const source = document.getElementById('calib-source-select').value;
+            const camIndex = parseInt(document.getElementById('calib-cam-select').value, 10);
+            const idxValido = Number.isNaN(camIndex) ? 1 : camIndex;
+
             try {
                 document.getElementById('calib-status').innerText = 'Capturando plano base...';
-                
-                // Detener stream de vista previa
-                document.getElementById('preview-frame').src = '';
-                document.getElementById('preview-frame').classList.add('d-none');
-                document.getElementById('preview-overlay').classList.add('d-none');
-                previewStreamUrl = null;
-                
-                // Llamar a calibrar/iniciar para obtener frame base congelado
-                const response = await fetch(`${API_BASE}/api/parking/calibrar/iniciar?cam_index=${camIndex}`, { method: 'POST' });
-                if (!response.ok) throw new Error('Error iniciando calibración');
+                let response;
+
+                if (source === 'navegador' && previewMediaStream) {
+                    const previewVideo = document.getElementById('preview-video');
+                    const frameBlob = await capturarFrameVideoComoBlob(previewVideo, 0.92);
+                    detenerVistaPrevia();
+                    response = await fetch(`${API_BASE}/api/parking/calibrar/iniciar_imagen`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'image/jpeg' },
+                        body: frameBlob
+                    });
+                } else {
+                    detenerVistaPrevia();
+                    response = await fetch(`${API_BASE}/api/parking/calibrar/iniciar?cam_index=${idxValido}`, { method: 'POST' });
+                }
+
+                if (!response.ok) {
+                    const errData = await response.json().catch(() => ({}));
+                    throw new Error(errData.detail || 'Error iniciando calibración');
+                }
                 const blob = await response.blob();
-                
-                // Cambiar a paso 2
-                document.getElementById('paso1-encuadre').classList.add('d-none');
-                document.getElementById('paso2-marcado').classList.remove('d-none');
-                document.getElementById('calib-placeholder').style.display = 'none';
-                document.getElementById('calib-frame').classList.remove('d-none');
-                document.getElementById('calib-frame').src = URL.createObjectURL(blob);
-                document.getElementById('btn-guardar').disabled = false;
-                document.getElementById('calib-status').innerText = 'Plano base capturado - Hacé clic en 4 esquinas por plaza';
-                calibrationStep = 2;
-                
-                // Iniciar polling de frames con overlay de puntos
-                calibInterval = setInterval(calibrarActualizarFrame, 500);
-                
+
+                activarPaso2ConBlob(blob);
+                await cargarEstadoCalibracion();
+                document.getElementById('calib-status').innerText = calibAdminState.plaza_seleccionada
+                    ? `Plano base capturado - Marcá el ROI de ${calibAdminState.plaza_seleccionada} con el mouse`
+                    : 'Plano base capturado - Definí la cantidad de plazas arriba o marcá sobre el plano';
             } catch (error) {
                 console.error('Error:', error);
+                document.getElementById('calib-error-msg').innerText = error.message;
+                document.getElementById('calib-error-msg').classList.remove('d-none');
                 document.getElementById('calib-status').innerText = 'Error: ' + error.message;
             }
         }
 
         async function calibrarActualizarFrame() {
             try {
-                // Cache-buster para forzar actualización de imagen
                 const response = await fetch(`${API_BASE}/api/parking/calibrar/frame?t=${Date.now()}`);
                 if (!response.ok) return;
                 const blob = await response.blob();
-                document.getElementById('calib-frame').src = URL.createObjectURL(blob);
+                const nextUrl = URL.createObjectURL(blob);
+                const calibImg = document.getElementById('calib-frame');
+                calibImg.src = nextUrl;
+                if (currentCalibBlobUrl) URL.revokeObjectURL(currentCalibBlobUrl);
+                currentCalibBlobUrl = nextUrl;
             } catch (error) {
                 // Silencioso
             }
         }
 
+        function calibrarMouseDown(event) {
+            if (calibrationStep !== 2) return;
+            if (event.button !== 0) return;
+            const mode = document.getElementById('calib-draw-mode').value;
+            if (mode !== 'rect') return;
+            const img = document.getElementById('calib-frame');
+            if (!img.src || img.classList.contains('d-none') || !img.naturalWidth) return;
+
+            event.preventDefault();
+
+            if (!calibAdminState.plaza_seleccionada) {
+                document.getElementById('calib-status').innerText = '⚠️ Seleccioná primero una plaza de la lista (o definí la cantidad arriba).';
+                return;
+            }
+
+            isDraggingRoi = true;
+            dragRoiStart = obtenerCoordenadasImagen(img, event.clientX, event.clientY);
+        }
+
+        function calibrarMouseMove(event) {
+            if (!isDraggingRoi || !dragRoiStart) return;
+            const img = document.getElementById('calib-frame');
+            if (!img.naturalWidth) return;
+            const current = obtenerCoordenadasImagen(img, event.clientX, event.clientY);
+            dibujarRectanguloTemporal(
+                dragRoiStart.dispX,
+                dragRoiStart.dispY,
+                current.dispX,
+                current.dispY,
+                calibAdminState.plaza_seleccionada
+            );
+        }
+
+        async function calibrarMouseUp(event) {
+            if (!isDraggingRoi || !dragRoiStart) return;
+            isDraggingRoi = false;
+            const img = document.getElementById('calib-frame');
+            const endCoords = obtenerCoordenadasImagen(img, event.clientX, event.clientY);
+            const startCoords = dragRoiStart;
+            dragRoiStart = null;
+            limpiarCanvasDibujo();
+
+            if (Math.abs(endCoords.x - startCoords.x) < 10 || Math.abs(endCoords.y - startCoords.y) < 10) {
+                document.getElementById('calib-status').innerText = 'Arrastrá el mouse formando un rectángulo más grande sobre la plaza.';
+                return;
+            }
+
+            await asignarRoiRectangulo(calibAdminState.plaza_seleccionada, startCoords, endCoords);
+        }
+
         function calibrarClick(event) {
             if (calibrationStep !== 2) return;
+            if (document.getElementById('calib-draw-mode').value !== 'points') return;
             const img = document.getElementById('calib-frame');
             if (!img.src || img.classList.contains('d-none')) return;
 
-            const rect = img.getBoundingClientRect();
-            const scaleX = img.naturalWidth / rect.width;
-            const scaleY = img.naturalHeight / rect.height;
-            const x = Math.round((event.clientX - rect.left) * scaleX);
-            const y = Math.round((event.clientY - rect.top) * scaleY);
-
-            calibrarAgregarPunto(x, y);
+            const coords = obtenerCoordenadasImagen(img, event.clientX, event.clientY);
+            calibrarAgregarPunto(coords.x, coords.y);
         }
 
         async function calibrarAgregarPunto(x, y) {
@@ -481,25 +1469,21 @@
                 });
                 if (!response.ok) throw new Error('Error agregando punto');
                 const data = await response.json();
-                
+
                 if (data.status === 'plaza_completa') {
-                    document.getElementById('calib-status').innerText = `Plaza ${data.plaza} completada (${data.total_plazas} total) - Continuá con la siguiente`;
-                    actualizarListaPlazas(data.total_plazas);
+                    actualizarEstadoAdminLocal(data);
+                    document.getElementById('calib-status').innerText = data.siguiente_plaza
+                        ? `✅ Plaza ${data.plaza} completada. Siguiente plaza: ${data.siguiente_plaza}`
+                        : `✅ Plaza ${data.plaza} completada (${data.total_plazas} total)`;
                 } else {
-                    document.getElementById('calib-status').innerText = `Punto agregado - Faltan ${data.puntos_faltantes} para completar la plaza`;
+                    const marcados = 4 - data.puntos_faltantes;
+                    const nombre = data.plaza || 'plaza actual';
+                    document.getElementById('calib-status').innerText = `Punto ${marcados}/4 para ${nombre} - Faltan ${data.puntos_faltantes}`;
                 }
+                await calibrarActualizarFrame();
             } catch (error) {
                 console.error('Error:', error);
                 document.getElementById('calib-status').innerText = 'Error: ' + error.message;
-            }
-        }
-
-        function actualizarListaPlazas(total) {
-            const list = document.getElementById('calib-plazas-list');
-            if (total > 0) {
-                list.innerHTML = `<li class="list-group-item">${total} plaza(s) definida(s) - Ver imagen</li>`;
-            } else {
-                list.innerHTML = '<li class="list-group-item text-muted text-center py-3">Ninguna plaza definida aún</li>';
             }
         }
 
@@ -507,12 +1491,16 @@
             try {
                 document.getElementById('calib-status').innerText = 'Guardando calibración...';
                 const response = await fetch(`${API_BASE}/api/parking/calibrar/guardar`, { method: 'POST' });
-                if (!response.ok) throw new Error('Error guardando');
+                if (!response.ok) {
+                    const errData = await response.json().catch(() => ({}));
+                    throw new Error(errData.detail || 'Error guardando');
+                }
                 const data = await response.json();
                 document.getElementById('calib-status').innerText = '✅ ' + data.mensaje;
                 document.getElementById('btn-guardar').disabled = true;
                 if (calibInterval) clearInterval(calibInterval);
                 calibInterval = null;
+                cargarEstado();
             } catch (error) {
                 console.error('Error:', error);
                 document.getElementById('calib-status').innerText = 'Error: ' + error.message;
@@ -521,82 +1509,211 @@
 
         async function reiniciarCalibracionCompleta() {
             try {
-                // Detener cualquier intervalo activo
                 if (calibInterval) clearInterval(calibInterval);
                 if (previewInterval) clearInterval(previewInterval);
                 calibInterval = null;
                 previewInterval = null;
-                
-                // Detener stream de vista previa si está activo
-                document.getElementById('preview-frame').src = '';
-                previewStreamUrl = null;
-                
-                // Llamar a reset completo (esto también detiene la cámara en el backend)
+
+                detenerVistaPrevia();
+                limpiarCanvasDibujo();
+
                 const response = await fetch(`${API_BASE}/api/parking/calibrar/reset`, { method: 'POST' });
                 if (!response.ok) throw new Error('Error reiniciando');
-                
-                // Resetear UI a paso 1
+
                 calibrationStep = 1;
+                actualizarEstadoAdminLocal({ plazas_definidas: [], plazas: {}, plaza_seleccionada: null, activa: false });
                 document.getElementById('paso2-marcado').classList.add('d-none');
                 document.getElementById('paso1-encuadre').classList.remove('d-none');
-                document.getElementById('preview-frame').classList.remove('d-none');
-                document.getElementById('preview-overlay').classList.add('d-none');
-                document.getElementById('preview-placeholder').style.display = 'block';
                 document.getElementById('calib-frame').classList.add('d-none');
                 document.getElementById('calib-placeholder').style.display = 'block';
-                document.getElementById('btn-vista-previa').disabled = false;
-                document.getElementById('btn-capturar').disabled = true;
                 document.getElementById('btn-guardar').disabled = true;
-                document.getElementById('calib-plazas-list').innerHTML = '<li class="list-group-item text-muted text-center py-3">Ninguna plaza definida aún</li>';
-                document.getElementById('calib-status').innerText = 'Calibración reiniciada - Configurá cámara y presioná "Vista Previa Cámara"';
+                document.getElementById('calib-progress').style.width = '0%';
+                document.getElementById('calib-status').innerText = 'Calibración reiniciada - Configurá plazas, cámara y presioná "Vista Previa"';
                 document.getElementById('calib-error-msg').classList.add('d-none');
                 document.getElementById('calib-error-msg').innerText = '';
-                document.getElementById('preview-placeholder').innerHTML = '<div class="spinner-border text-primary" role="status"></div><p class="mt-2">Presioná "Vista Previa Cámara" para iniciar</p>';
-                
+                cargarEstado();
             } catch (error) {
                 console.error('Error:', error);
                 document.getElementById('calib-status').innerText = 'Error: ' + error.message;
             }
         }
 
-        // Iniciar calibración al mostrar la pestaña
         document.getElementById('tab-calibracion').addEventListener('shown.bs.tab', () => {
-            // No auto-iniciar, dejar que el usuario presione "Vista Previa Cámara"
+            verificarPermisoCamara();
+            refrescarCamarasUI(false);
+            cargarEstadoCalibracion();
         });
 
-        // Fallback: click directo en la pestaña
-        document.getElementById('tab-calibracion').addEventListener('click', () => {
-            // No auto-iniciar
-        });
-
-        document.getElementById('calib-frame').addEventListener('click', calibrarClick);
+        const calibFrameEl = document.getElementById('calib-frame');
+        calibFrameEl.addEventListener('click', calibrarClick);
+        calibFrameEl.addEventListener('mousedown', calibrarMouseDown);
+        window.addEventListener('mousemove', calibrarMouseMove);
+        window.addEventListener('mouseup', calibrarMouseUp);
 
         // ===== FUNCIONES MONITOR =====
-        async function iniciarMonitor() {
+        function mostrarErrorMonitor(msg) {
+            const box = document.getElementById('monitor-error-msg');
+            box.innerText = msg;
+            box.classList.remove('d-none');
+        }
+
+        function limpiarErrorMonitor() {
+            const box = document.getElementById('monitor-error-msg');
+            box.innerText = '';
+            box.classList.add('d-none');
+        }
+
+        async function enviarFrameMonitorLoop() {
+            if (!monitorRunning || !monitorMediaStream) return;
+
+            const monitorVideo = document.getElementById('monitor-video');
             try {
-                const response = await fetch(`${API_BASE}/api/parking/monitor/iniciar`, { method: 'POST' });
-                if (!response.ok) throw new Error('Error iniciando monitor');
-                document.getElementById('video-feed').src = `${API_BASE}/api/parking/video_feed`;
-                document.getElementById('video-feed').classList.remove('d-none');
-                document.getElementById('video-placeholder').style.display = 'none';
+                if (monitorVideo.readyState >= 2 && monitorVideo.videoWidth > 0) {
+                    const frameBlob = await capturarFrameVideoComoBlob(monitorVideo, 0.8);
+                    const response = await fetch(`${API_BASE}/api/parking/monitor/frame`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'image/jpeg' },
+                        body: frameBlob
+                    });
+
+                    if (!response.ok) {
+                        const errData = await response.json().catch(() => ({}));
+                        throw new Error(errData.detail || `Error del servidor (${response.status})`);
+                    }
+
+                    const annotatedBlob = await response.blob();
+                    const nextUrl = URL.createObjectURL(annotatedBlob);
+                    const feedImg = document.getElementById('video-feed');
+                    feedImg.src = nextUrl;
+                    feedImg.classList.remove('d-none');
+                    document.getElementById('video-placeholder').style.display = 'none';
+                    if (currentMonitorBlobUrl) URL.revokeObjectURL(currentMonitorBlobUrl);
+                    currentMonitorBlobUrl = nextUrl;
+
+                    const libres = response.headers.get('X-Parking-Libres');
+                    const ocupadas = response.headers.get('X-Parking-Ocupadas');
+                    const asignadas = response.headers.get('X-Parking-Asignadas');
+                    if (libres !== null) {
+                        const badge = document.getElementById('monitor-status-badge');
+                        badge.className = 'badge bg-success';
+                        badge.innerText = `En vivo · Libres: ${libres} | Asignadas: ${asignadas} | Ocupadas: ${ocupadas}`;
+                    }
+                }
             } catch (error) {
-                console.error('Error:', error);
-                alert('Error iniciando monitor: ' + error.message);
+                console.error('Error en frame de monitor:', error);
+                mostrarErrorMonitor(error.message);
+                await detenerMonitor(false);
+                return;
+            }
+
+            if (monitorRunning) {
+                monitorLoopTimer = setTimeout(enviarFrameMonitorLoop, 250);
             }
         }
 
-        async function detenerMonitor() {
+        async function iniciarMonitor() {
+            limpiarErrorMonitor();
+            // Liberar vista previa de calibración si estaba usando la cámara
+            if (previewMediaStream || previewStreamUrl) {
+                detenerVistaPrevia();
+            }
+
+            const source = document.getElementById('monitor-source-select').value;
+            const camSelect = document.getElementById('monitor-cam-select');
+            const selectedCam = camSelect.value;
+            const [width, height] = document.getElementById('monitor-res-select').value.split('x').map(Number);
+
+            if (source === 'navegador') {
+                try {
+                    const stream = await abrirStreamNavegador(selectedCam || null, width, height);
+                    monitorMediaStream = stream;
+                    await detectarCamarasNavegador(false);
+                    const trackSettings = stream.getVideoTracks()[0]?.getSettings?.() || {};
+                    if (trackSettings.deviceId) {
+                        camSelect.value = trackSettings.deviceId;
+                        localStorage.setItem('parking_selected_cam_id', trackSettings.deviceId);
+                    }
+
+                    const monitorVideo = document.getElementById('monitor-video');
+                    monitorVideo.srcObject = stream;
+                    await monitorVideo.play();
+
+                    monitorRunning = true;
+                    document.getElementById('btn-monitor-iniciar').disabled = true;
+                    document.getElementById('btn-monitor-detener').disabled = false;
+                    const badge = document.getElementById('monitor-status-badge');
+                    badge.className = 'badge bg-success';
+                    badge.innerText = 'Iniciando transmisión WebRTC...';
+
+                    enviarFrameMonitorLoop();
+                } catch (error) {
+                    console.error('Error iniciando monitor WebRTC:', error);
+                    mostrarErrorMonitor(describirErrorCamara(error));
+                    await detenerMonitor(false);
+                }
+                return;
+            }
+
+            // Modo Servidor (OpenCV MJPEG)
+            const camIndex = parseInt(selectedCam, 10);
+            const idxValido = Number.isNaN(camIndex) ? 1 : camIndex;
             try {
-                const response = await fetch(`${API_BASE}/api/parking/monitor/detener`, { method: 'POST' });
-                if (!response.ok) throw new Error('Error deteniendo monitor');
-                document.getElementById('video-feed').classList.add('d-none');
-                document.getElementById('video-feed').src = '';
-                document.getElementById('video-placeholder').style.display = 'block';
+                const response = await fetch(`${API_BASE}/api/parking/monitor/iniciar?cam_index=${idxValido}`, { method: 'POST' });
+                if (!response.ok) throw new Error('Error iniciando monitor en el servidor');
+                monitorRunning = true;
+                document.getElementById('video-feed').src = `${API_BASE}/api/parking/video_feed?t=${Date.now()}`;
+                document.getElementById('video-feed').classList.remove('d-none');
+                document.getElementById('video-placeholder').style.display = 'none';
+                document.getElementById('btn-monitor-iniciar').disabled = true;
+                document.getElementById('btn-monitor-detener').disabled = false;
+                const badge = document.getElementById('monitor-status-badge');
+                badge.className = 'badge bg-success';
+                badge.innerText = `En vivo (Servidor Cam ${idxValido})`;
             } catch (error) {
                 console.error('Error:', error);
-                alert('Error deteniendo monitor: ' + error.message);
+                mostrarErrorMonitor('Error iniciando monitor: ' + error.message);
             }
         }
+
+        async function detenerMonitor(llamarBackend = true) {
+            monitorRunning = false;
+            if (monitorLoopTimer) {
+                clearTimeout(monitorLoopTimer);
+                monitorLoopTimer = null;
+            }
+            detenerStreamMedia(monitorMediaStream);
+            monitorMediaStream = null;
+
+            const monitorVideo = document.getElementById('monitor-video');
+            monitorVideo.srcObject = null;
+
+            if (llamarBackend) {
+                try {
+                    await fetch(`${API_BASE}/api/parking/monitor/detener`, { method: 'POST' });
+                } catch (error) {
+                    console.error('Error deteniendo monitor en backend:', error);
+                }
+            }
+
+            const feedImg = document.getElementById('video-feed');
+            feedImg.classList.add('d-none');
+            feedImg.src = '';
+            if (currentMonitorBlobUrl) {
+                URL.revokeObjectURL(currentMonitorBlobUrl);
+                currentMonitorBlobUrl = null;
+            }
+            document.getElementById('video-placeholder').style.display = 'block';
+            document.getElementById('btn-monitor-iniciar').disabled = false;
+            document.getElementById('btn-monitor-detener').disabled = true;
+            const badge = document.getElementById('monitor-status-badge');
+            badge.className = 'badge bg-secondary';
+            badge.innerText = 'Detenido';
+        }
+
+        document.getElementById('tab-monitor').addEventListener('shown.bs.tab', () => {
+            verificarPermisoCamara();
+            refrescarCamarasUI(false);
+        });
 
         // ===== FUNCIONES ESTADO =====
         async function cargarEstado() {
@@ -604,7 +1721,7 @@
                 const response = await fetch(`${API_BASE}/api/parking/estado`);
                 if (!response.ok) throw new Error('Error cargando estado');
                 const data = await response.json();
-                
+
                 document.getElementById('est-total').innerText = data.resumen.total;
                 document.getElementById('est-libres').innerText = data.resumen.libres;
                 document.getElementById('est-asignadas').innerText = data.resumen.asignadas;
@@ -632,9 +1749,25 @@
         // Cargar estado al mostrar la pestaña
         document.getElementById('tab-estado').addEventListener('shown.bs.tab', cargarEstado);
 
-        // Cargar estado inicial
+        // Detectar cambios en dispositivos USB (conectar/desconectar webcams)
+        if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+            navigator.mediaDevices.addEventListener('devicechange', () => {
+                detectarCamarasNavegador(false);
+            });
+        }
+
+        // Liberar hardware al cerrar o recargar la pestaña
+        window.addEventListener('beforeunload', () => {
+            detenerStreamMedia(previewMediaStream);
+            detenerStreamMedia(monitorMediaStream);
+        });
+
+        // Cargar estado inicial y detectar cámaras/permisos
         document.addEventListener('DOMContentLoaded', () => {
             cargarEstado();
+            cargarEstadoCalibracion();
+            verificarPermisoCamara();
+            detectarCamarasNavegador(false);
         });
     </script>
 </body>
